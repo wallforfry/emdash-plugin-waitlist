@@ -1,7 +1,7 @@
 import type { PluginDescriptor } from "emdash";
 import { virtualConfigPlugin } from "./astro/virtual-config.js";
+import { PLUGIN_ID } from "./core/links.js";
 import { resolveOptions, type ResolvedOptions, type WaitlistOptions } from "./options.js";
-import { PLUGIN_ID } from "./plugin/routes.js";
 import { VERSION } from "./version.js";
 
 export type { ResolvedOptions, WaitlistOptions } from "./options.js";

@@ -6,6 +6,7 @@ import {
   type RouteContext,
 } from "emdash";
 import type { PluginFormData } from "emdash/plugin";
+import { ROUTE_PREFIX } from "../core/links.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { turnstileVerifyUrl } from "../core/turnstile.js";
 import { resolveMessages } from "../messages/index.js";
@@ -18,9 +19,6 @@ import { handleConfirm, handleUnsubscribe, type LinkOutcome } from "./link-handl
 import { policyOf } from "./policy.js";
 import { handleSubscribe } from "./subscribe-handler.js";
 
-export const PLUGIN_ID = "waitlist";
-/** Where EmDash mounts this plugin's routes. */
-export const ROUTE_PREFIX = `/_emdash/api/plugins/${PLUGIN_ID}`;
 
 const textEntries = (data: PluginFormData): readonly FormEntry[] =>
   data.entries.flatMap((entry) => (entry.kind === "text" ? [{ name: entry.name, value: entry.value }] : []));

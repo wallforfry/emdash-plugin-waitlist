@@ -1,9 +1,14 @@
-import { LINK_RESULTS, PAGE_PARAMS, type LinkPage, type LinkResult } from "../core/links.js";
+import {
+  LINK_FIELDS,
+  LINK_RESULTS,
+  PAGE_PARAMS,
+  ROUTE_PREFIX,
+  type LinkPage,
+  type LinkResult,
+} from "../core/links.js";
 import { formatMessage, resolveMessages } from "../messages/index.js";
 import type { Messages } from "../messages/index.js";
 import type { ResolvedOptions } from "../options.js";
-import { LINK_FIELDS } from "../plugin/link-handlers.js";
-import { ROUTE_PREFIX } from "../plugin/routes.js";
 
 /** The confirm and unsubscribe pages carry a token in their URL. */
 export const PAGE_HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } as const;
@@ -28,6 +33,7 @@ export type LinkPageModel = Readonly<{
   lead: string;
   button: string;
   action: string;
+  stylesheet: string | null;
   fields: readonly Readonly<{ name: string; value: string }>[];
 }>;
 
@@ -42,6 +48,7 @@ export const linkPageModel = (page: LinkPage, params: URLSearchParams, options: 
     lead: format(`${page}.lead`),
     button: format(`${page}.button`),
     action: `${ROUTE_PREFIX}/${page}`,
+    stylesheet: options.stylesheet ?? null,
     fields: [
       { name: LINK_FIELDS.token, value: params.get(PAGE_PARAMS.token) ?? "" },
       { name: LINK_FIELDS.locale, value: lang },
@@ -54,6 +61,7 @@ export type DonePageModel = Readonly<{
   title: string;
   message: string;
   back: Readonly<{ label: string; href: string }>;
+  stylesheet: string | null;
 }>;
 
 const linkResult = (raw: string | null): LinkResult =>
@@ -66,5 +74,6 @@ export const donePageModel = (params: URLSearchParams, options: ResolvedOptions)
     title: options.siteName,
     message: format(`done.${linkResult(params.get(PAGE_PARAMS.result))}`),
     back: { label: format("done.back"), href: "/" },
+    stylesheet: options.stylesheet ?? null,
   };
 };

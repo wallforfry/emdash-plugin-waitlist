@@ -161,7 +161,7 @@ describe("handleSubscribe", () => {
   });
 
   test("the honeypot answers success at the root with no write and no mail", async () => {
-    expect(await handleSubscribe(deps(), signUp({ website: "spam", returnTo: "/join" }))).toBe("/?waitlist=ok");
+    expect(await handleSubscribe(deps(), signUp({ wl_hp_field: "spam", returnTo: "/join" }))).toBe("/?waitlist=ok");
     expectNothingHappened();
   });
 

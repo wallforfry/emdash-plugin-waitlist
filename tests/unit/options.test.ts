@@ -39,6 +39,16 @@ describe("resolveOptions", () => {
     ));
   test("replyTo must be an e-mail address", () =>
     expect(() => resolveOptions({ siteName: "A", replyTo: "nope" })).toThrow(/replyTo/));
+  test("stylesheet is kept when it is a same-origin path", () =>
+    expect(resolveOptions({ siteName: "A", stylesheet: "/styles/waitlist.css?v=2" }).stylesheet).toBe(
+      "/styles/waitlist.css?v=2",
+    ));
+  test("stylesheet is omitted when absent", () =>
+    expect(Object.hasOwn(resolveOptions({ siteName: "A" }), "stylesheet")).toBe(false));
+  test.each(["styles.css", "//cdn.test/a.css", "https://cdn.test/a.css", "/a\\b.css", "/a\nb.css", "/caf\u00e9.css", ""])(
+    "stylesheet %j is refused",
+    (stylesheet) => expect(() => resolveOptions({ siteName: "A", stylesheet })).toThrow(/stylesheet/),
+  );
   test("purgeSchedule must have five fields", () =>
     expect(() => resolveOptions({ siteName: "A", purgeSchedule: "* * *" })).toThrow(/purgeSchedule/));
   test("an unknown message key throws", () =>

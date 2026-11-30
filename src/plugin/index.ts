@@ -3,7 +3,8 @@ import { resolveMessages } from "../messages/index.js";
 import { resolveOptions } from "../options.js";
 import { VERSION } from "../version.js";
 import { createHooks } from "./hooks.js";
-import { createRoutes, PLUGIN_ID } from "./routes.js";
+import { PLUGIN_ID } from "../core/links.js";
+import { createRoutes } from "./routes.js";
 import { STORAGE } from "./storage.js";
 
 /** Native entrypoint: EmDash calls it with the integration options, JSON-serialised into its virtual module. */

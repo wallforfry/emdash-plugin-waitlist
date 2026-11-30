@@ -1,4 +1,4 @@
-import { donePath, type LinkResult } from "../core/links.js";
+import { donePath, LINK_FIELDS, type LinkResult } from "../core/links.js";
 import type { SubscriberStore } from "../core/store.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { confirm, unsubscribe, type Policy } from "../core/subscribers.js";
@@ -6,9 +6,6 @@ import type { ResolvedOptions } from "../options.js";
 import type { Environment } from "./environment.js";
 import { policyOf } from "./policy.js";
 import type { ErrorLog } from "./subscribe-handler.js";
-
-/** Form fields posted by the injected confirm and unsubscribe pages. */
-export const LINK_FIELDS = { token: "token", locale: "locale" } as const;
 
 export type LinkDeps = Readonly<{
   options: ResolvedOptions;

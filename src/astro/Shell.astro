@@ -1,7 +1,7 @@
 ---
-type Props = { lang: string; title: string };
+type Props = { lang: string; title: string; stylesheet: string | null };
 
-const { lang, title } = Astro.props;
+const { lang, title, stylesheet } = Astro.props;
 ---
 
 <!doctype html>
@@ -77,6 +77,7 @@ const { lang, title } = Astro.props;
         outline-offset: 2px;
       }
     </style>
+    {stylesheet !== null && <link rel="stylesheet" href={stylesheet} />}
   </head>
   <body>
     <main class="waitlist-page">

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { normalizeEmail } from "./core/email-address.js";
+import { safeReturnPath } from "./core/subscribe-form.js";
 import { MESSAGE_KEYS } from "./messages/keys.js";
 import type { MessageKey } from "./messages/keys.js";
 
@@ -28,6 +29,13 @@ const optionsSchema = z
       .string()
       .regex(BASE_PATH, "must be slash-separated segments of letters, digits and . _ ~ -, with no trailing slash")
       .default("/waitlist"),
+    stylesheet: z
+      .string()
+      .refine(
+        (value) => safeReturnPath(value) === value,
+        "must be a same-origin absolute path of printable ASCII, such as /waitlist.css",
+      )
+      .optional(),
     purgeSchedule: z
       .string()
       .refine((value) => value.trim().split(/\s+/).length === CRON_FIELDS, "must be a 5-field cron expression")
@@ -50,6 +58,7 @@ export type ResolvedOptions = Readonly<{
   turnstile: false | Readonly<{ siteKey: string }>;
   replyTo?: string;
   basePath: string;
+  stylesheet?: string;
   purgeSchedule: string;
 }>;
 
@@ -62,7 +71,7 @@ export const resolveOptions = (input: unknown): ResolvedOptions => {
   if (!parsed.success) {
     throw new Error(`Invalid waitlist options:\n${parsed.error.issues.map(formatIssue).join("\n")}`);
   }
-  const { replyTo, defaultLocale, messages, ...rest } = parsed.data;
+  const { replyTo, stylesheet, defaultLocale, messages, ...rest } = parsed.data;
   const normalizedReplyTo = replyTo === undefined ? null : normalizeEmail(replyTo);
   return {
     ...rest,
@@ -72,5 +81,6 @@ export const resolveOptions = (input: unknown): ResolvedOptions => {
     },
     defaultLocale: defaultLocale ?? rest.locales[0] ?? "en",
     ...(normalizedReplyTo === null ? {} : { replyTo: normalizedReplyTo }),
+    ...(stylesheet === undefined ? {} : { stylesheet }),
   };
 };

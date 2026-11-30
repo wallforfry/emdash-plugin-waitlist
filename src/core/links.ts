@@ -1,3 +1,10 @@
+export const PLUGIN_ID = "waitlist";
+/** Where EmDash mounts this plugin's routes. */
+export const ROUTE_PREFIX = `/_emdash/api/plugins/${PLUGIN_ID}`;
+
+/** Form fields posted by the injected confirm and unsubscribe pages. */
+export const LINK_FIELDS = { token: "token", locale: "locale" } as const;
+
 export type LinkPage = "confirm" | "unsubscribe";
 
 /** Query parameters of the injected pages: mail links carry the token and locale, the done page the result. */

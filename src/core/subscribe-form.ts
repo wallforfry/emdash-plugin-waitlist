@@ -28,7 +28,7 @@ export const SUBSCRIBE_FIELDS = {
   consent: "consent",
   locale: "locale",
   returnTo: "returnTo",
-  honeypot: "website",
+  honeypot: "wl_hp_field",
   turnstile: "cf-turnstile-response",
 } as const;
 

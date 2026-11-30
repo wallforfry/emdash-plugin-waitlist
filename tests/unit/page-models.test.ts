@@ -20,6 +20,7 @@ describe("linkPageModel", () => {
       lead: expect.stringContaining("Acme"),
       button: expect.any(String),
       action: "/_emdash/api/plugins/waitlist/confirm",
+      stylesheet: null,
       fields: [
         { name: "token", value: "abc.def" },
         { name: "locale", value: "fr" },
@@ -54,6 +55,15 @@ describe("linkPageModel", () => {
     ).toBe("Last step"));
 });
 
+describe("site stylesheet", () => {
+  const styled = resolveOptions({ siteName: "Acme", stylesheet: "/waitlist.css" });
+  test("every injected page links it", () => {
+    expect(linkPageModel("confirm", query(""), styled).stylesheet).toBe("/waitlist.css");
+    expect(linkPageModel("unsubscribe", query(""), styled).stylesheet).toBe("/waitlist.css");
+    expect(donePageModel(query(""), styled).stylesheet).toBe("/waitlist.css");
+  });
+});
+
 describe("donePageModel", () => {
   test.each([
     ["confirmed", "Thank you, your address is confirmed. We will write to you about Acme."],
@@ -66,6 +76,7 @@ describe("donePageModel", () => {
       title: "Acme",
       message,
       back: { label: "Back to the site", href: "/" },
+      stylesheet: null,
     }));
 
   test.each(["", "r=", "r=deleted", "r=constructor", "r=toString"])("%s reads as invalid", (search) =>
@@ -97,7 +108,7 @@ describe("formModel", () => {
       consent: "consent",
       locale: "locale",
       returnTo: "returnTo",
-      honeypot: "website",
+      honeypot: "wl_hp_field",
       turnstile: "cf-turnstile-response",
     });
     expect(model.maxEmailLength).toBe(254);
@@ -151,6 +162,7 @@ describe("formModel", () => {
       siteKey: "0x4AAA",
       language: "fr",
       scriptUrl: TURNSTILE_SCRIPT_URL,
+      fallbackMs: 10_000,
       callbacks: { passed: "waitlistTurnstilePassed", pending: "waitlistTurnstilePending", failed: "waitlistTurnstileFailed" },
     }));
 

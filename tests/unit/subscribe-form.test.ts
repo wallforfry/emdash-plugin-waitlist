@@ -65,7 +65,7 @@ describe("parseSubscribeForm", () => {
       request: { locale: "en" },
     }));
   test("filled honeypot is a bot", () =>
-    expect(parseSubscribeForm(form({ ...valid, website: "http://spam" }), config)).toEqual({
+    expect(parseSubscribeForm(form({ ...valid, wl_hp_field: "http://spam" }), config)).toEqual({
       ok: false,
       field: "bot",
     }));

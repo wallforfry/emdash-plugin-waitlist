@@ -1,9 +1,9 @@
 import { MAX_EMAIL_LENGTH } from "../core/email-address.js";
 import { readFeedback, type FieldError } from "../core/feedback.js";
+import { ROUTE_PREFIX } from "../core/links.js";
 import { safeReturnPath, SUBSCRIBE_FIELDS } from "../core/subscribe-form.js";
 import { formatMessage, resolveMessages } from "../messages/index.js";
 import type { ResolvedOptions } from "../options.js";
-import { ROUTE_PREFIX } from "../plugin/routes.js";
 import { pageLocale, type Locale } from "./page-models.js";
 
 export const TURNSTILE_SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js";
@@ -17,6 +17,9 @@ const TURNSTILE_CALLBACKS = {
   pending: "waitlistTurnstilePending",
   failed: "waitlistTurnstileFailed",
 } as const;
+
+/** The button comes back on if the widget never answers; the plugin rejects the missing token anyway. */
+const TURNSTILE_FALLBACK_MS = 10_000;
 
 /** The anchor the form sits under, so the redirect lands back on it. */
 export const FORM_ANCHOR = "waitlist";
@@ -35,6 +38,7 @@ export type FormModel = Readonly<{
     siteKey: string;
     language: Locale;
     scriptUrl: string;
+    fallbackMs: number;
     callbacks: typeof TURNSTILE_CALLBACKS;
   }> | null;
 }>;
@@ -70,6 +74,7 @@ export const formModel = ({ options, url, locale, returnTo }: FormInput): FormMo
             siteKey: options.turnstile.siteKey,
             language: lang,
             scriptUrl: TURNSTILE_SCRIPT_URL,
+            fallbackMs: TURNSTILE_FALLBACK_MS,
             callbacks: TURNSTILE_CALLBACKS,
           },
   };

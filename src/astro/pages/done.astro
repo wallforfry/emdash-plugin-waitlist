@@ -7,7 +7,7 @@ Object.entries(PAGE_HEADERS).forEach(([name, value]) => Astro.response.headers.s
 const model = donePageModel(Astro.url.searchParams, options);
 ---
 
-<Shell lang={model.lang} title={model.title}>
+<Shell lang={model.lang} title={model.title} stylesheet={model.stylesheet}>
   <p class="waitlist-message" role="status">{model.message}</p>
   <a class="waitlist-button" href={model.back.href}>{model.back.label}</a>
 </Shell>

@@ -59,7 +59,7 @@ const invalidField = feedback !== null && !feedback.ok ? feedback.field : null;
         <input type="hidden" name={model.fields.returnTo} value={model.returnTo} />
         <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
           <label>
-            Website
+            Leave empty
             <input type="text" name={model.fields.honeypot} tabindex="-1" autocomplete="off" />
           </label>
         </div>
@@ -83,13 +83,18 @@ const invalidField = feedback !== null && !feedback.ok ? feedback.field : null;
 {
   turnstile !== null && !feedback?.ok && (
     <>
-      <script is:inline define:vars={{ callbacks: turnstile.callbacks }}>
+      <script is:inline define:vars={{ callbacks: turnstile.callbacks, fallbackMs: turnstile.fallbackMs }}>
         const setEnabled = (enabled) => () =>
           document.querySelectorAll("[data-waitlist-turnstile] [type=submit]").forEach((button) => {
             button.disabled = !enabled;
           });
-        window[callbacks.passed] = setEnabled(true);
-        window[callbacks.failed] = setEnabled(true);
+        const fallback = setTimeout(setEnabled(true), fallbackMs);
+        const settle = (enabled) => () => {
+          clearTimeout(fallback);
+          setEnabled(enabled)();
+        };
+        window[callbacks.passed] = settle(true);
+        window[callbacks.failed] = settle(true);
         window[callbacks.pending] = setEnabled(false);
         window[callbacks.pending]();
       </script>
