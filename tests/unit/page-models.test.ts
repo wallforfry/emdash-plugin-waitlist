@@ -7,8 +7,8 @@ const options = resolveOptions({ siteName: "Acme", locales: ["en", "fr"] });
 const query = (search: string) => new URLSearchParams(search);
 
 describe("page headers", () => {
-  test("keep the token out of caches and referrers", () =>
-    expect(PAGE_HEADERS).toEqual({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" }));
+  test("keep the token out of caches and cross-origin referrers, yet let the page post to its own origin", () =>
+    expect(PAGE_HEADERS).toEqual({ "Cache-Control": "no-store", "Referrer-Policy": "same-origin" }));
 });
 
 describe("linkPageModel", () => {

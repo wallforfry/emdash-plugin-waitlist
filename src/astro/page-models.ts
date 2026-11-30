@@ -10,8 +10,11 @@ import { formatMessage, resolveMessages } from "../messages/index.js";
 import type { Messages } from "../messages/index.js";
 import type { ResolvedOptions } from "../options.js";
 
-/** The confirm and unsubscribe pages carry a token in their URL. */
-export const PAGE_HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } as const;
+/**
+ * The confirm and unsubscribe pages carry a token in their URL. `no-referrer` would also make the browser send
+ * `Origin: null` with the page's own form post, which EmDash's CSRF check rejects.
+ */
+export const PAGE_HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "same-origin" } as const;
 
 export type Locale = ResolvedOptions["locales"][number];
 

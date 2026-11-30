@@ -190,7 +190,8 @@ subscriber (with confirm, for erasure requests), "purge now", "download CSV".
   `class`. Semantic markup, class hooks, no imposed styles; shows feedback from the query string;
   Turnstile widget and its small enable-on-callback script only when enabled.
 - Injected pages: minimal self-contained HTML, `noindex`, `Cache-Control: no-store`,
-  `Referrer-Policy: no-referrer`, styled through CSS custom properties a site can override in a
+  `Referrer-Policy: same-origin` (`no-referrer` makes the browser post `Origin: null`, which EmDash's
+  CSRF check rejects), styled through CSS custom properties a site can override in a
   stylesheet.
 
 ### Repository and tooling
