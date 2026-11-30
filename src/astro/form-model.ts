@@ -1,10 +1,11 @@
 import { MAX_EMAIL_LENGTH } from "../core/email-address.js";
 import { readFeedback, type FieldError } from "../core/feedback.js";
 import { ROUTE_PREFIX } from "../core/links.js";
+import { servedLocale } from "../core/locales.js";
 import { safeReturnPath, SUBSCRIBE_FIELDS } from "../core/subscribe-form.js";
 import { formatMessage, resolveMessages } from "../messages/index.js";
 import type { ResolvedOptions } from "../options.js";
-import { pageLocale, type Locale } from "./page-models.js";
+import type { Locale } from "./page-models.js";
 
 export const TURNSTILE_SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js";
 
@@ -46,7 +47,7 @@ export type FormModel = Readonly<{
 export type FormInput = Readonly<{ options: ResolvedOptions; url: URL; locale?: string; returnTo?: string }>;
 
 export const formModel = ({ options, url, locale, returnTo }: FormInput): FormModel => {
-  const lang = pageLocale(locale, options);
+  const lang = servedLocale(locale, options);
   const messages = resolveMessages(lang, options.messages);
   const outcome = readFeedback(url.searchParams);
   return {

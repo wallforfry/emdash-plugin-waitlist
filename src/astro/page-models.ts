@@ -6,6 +6,7 @@ import {
   type LinkPage,
   type LinkResult,
 } from "../core/links.js";
+import { servedLocale } from "../core/locales.js";
 import { formatMessage, resolveMessages } from "../messages/index.js";
 import type { Messages } from "../messages/index.js";
 import type { ResolvedOptions } from "../options.js";
@@ -18,12 +19,8 @@ export const PAGE_HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "s
 
 export type Locale = ResolvedOptions["locales"][number];
 
-/** The requested locale when the site serves it, else the default one. */
-export const pageLocale = (requested: string | null | undefined, options: ResolvedOptions): Locale =>
-  options.locales.find((locale) => locale === requested) ?? options.defaultLocale;
-
 const localized = (requested: string | null, options: ResolvedOptions) => {
-  const lang = pageLocale(requested, options);
+  const lang = servedLocale(requested, options);
   const messages = resolveMessages(lang, options.messages);
   const format = (key: keyof Messages) => formatMessage(messages[key], { siteName: options.siteName });
   return { lang, format };

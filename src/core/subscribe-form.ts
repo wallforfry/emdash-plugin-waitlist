@@ -1,5 +1,6 @@
 import { normalizeEmail } from "./email-address.js";
 import type { FieldError } from "./feedback.js";
+import { servedLocale } from "./locales.js";
 
 export type FormEntry = Readonly<{ name: string; value: string }>;
 
@@ -52,24 +53,24 @@ export const safeReturnPath = (raw: string | undefined): string => {
   return [...raw].some(isUnsafeChar) ? "/" : raw;
 };
 
-const firstValue = (entries: readonly FormEntry[], name: string): string =>
+/** Value of the first field of that name, or "" when the form has none. */
+export const formValue = (entries: readonly FormEntry[], name: string): string =>
   entries.find((entry) => entry.name === name)?.value ?? "";
 
 export const parseSubscribeForm = (
   entries: readonly FormEntry[],
   config: SubscribeFormConfig,
 ): SubscribeFormResult => {
-  if (firstValue(entries, SUBSCRIBE_FIELDS.honeypot) !== "") return { ok: false, field: "bot" };
+  if (formValue(entries, SUBSCRIBE_FIELDS.honeypot) !== "") return { ok: false, field: "bot" };
 
-  const requestedLocale = firstValue(entries, SUBSCRIBE_FIELDS.locale);
-  const locale = config.locales.includes(requestedLocale) ? requestedLocale : config.defaultLocale;
-  const returnTo = safeReturnPath(firstValue(entries, SUBSCRIBE_FIELDS.returnTo));
+  const locale = servedLocale(formValue(entries, SUBSCRIBE_FIELDS.locale), config);
+  const returnTo = safeReturnPath(formValue(entries, SUBSCRIBE_FIELDS.returnTo));
   const fail = (field: FieldError): SubscribeFormResult => ({ ok: false, field, returnTo, locale });
 
-  const email = normalizeEmail(firstValue(entries, SUBSCRIBE_FIELDS.email));
+  const email = normalizeEmail(formValue(entries, SUBSCRIBE_FIELDS.email));
   if (email === null) return fail("email");
-  if (firstValue(entries, SUBSCRIBE_FIELDS.consent) !== CONSENT_VALUE) return fail("consent");
-  const token = firstValue(entries, SUBSCRIBE_FIELDS.turnstile);
+  if (formValue(entries, SUBSCRIBE_FIELDS.consent) !== CONSENT_VALUE) return fail("consent");
+  const token = formValue(entries, SUBSCRIBE_FIELDS.turnstile);
   if (config.turnstile && token === "") return fail("captcha");
 
   return {

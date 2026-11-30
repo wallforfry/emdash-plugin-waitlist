@@ -1,6 +1,7 @@
 import { donePath, LINK_FIELDS, type LinkResult } from "../core/links.js";
+import { servedLocale } from "../core/locales.js";
 import type { SubscriberStore } from "../core/store.js";
-import type { FormEntry } from "../core/subscribe-form.js";
+import { formValue, type FormEntry } from "../core/subscribe-form.js";
 import { confirm, unsubscribe, type Policy } from "../core/subscribers.js";
 import type { ResolvedOptions } from "../options.js";
 import type { Environment } from "./environment.js";
@@ -17,13 +18,8 @@ export type LinkDeps = Readonly<{
 
 export type LinkOutcome = Readonly<{ status: 303; location: string }> | Readonly<{ status: 503 }>;
 
-const field = (entries: readonly FormEntry[], name: string): string =>
-  entries.find((entry) => entry.name === name)?.value ?? "";
-
-const doneLocation = (options: ResolvedOptions, result: LinkResult, requestedLocale: string): string => {
-  const locale = options.locales.find((candidate) => candidate === requestedLocale) ?? options.defaultLocale;
-  return donePath({ basePath: options.basePath, result, locale });
-};
+const doneLocation = (options: ResolvedOptions, result: LinkResult, requestedLocale: string): string =>
+  donePath({ basePath: options.basePath, result, locale: servedLocale(requestedLocale, options) });
 
 const answerLink =
   (action: string, run: (deps: LinkDeps, policy: Policy, token: string) => Promise<LinkResult>) =>
@@ -32,8 +28,8 @@ const answerLink =
       deps.log.error(`Waitlist ${action} refused: ${deps.environment.reason}`);
       return { status: 503 };
     }
-    const result = await run(deps, policyOf(deps.options, deps.environment.secret), field(entries, LINK_FIELDS.token));
-    return { status: 303, location: doneLocation(deps.options, result, field(entries, LINK_FIELDS.locale)) };
+    const result = await run(deps, policyOf(deps.options, deps.environment.secret), formValue(entries, LINK_FIELDS.token));
+    return { status: 303, location: doneLocation(deps.options, result, formValue(entries, LINK_FIELDS.locale)) };
   };
 
 export const handleConfirm = answerLink("confirmation", (deps, policy, token) =>
