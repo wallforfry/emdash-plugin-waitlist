@@ -55,7 +55,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: 0,
-  reporter: isCI ? "github" : "list",
+  reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
+  use: { trace: "retain-on-failure" },
   projects: [
     {
       name: "site",
