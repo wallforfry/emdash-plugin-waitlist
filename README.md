@@ -19,7 +19,7 @@ joins the list only when the visitor opens the link and confirms.
 - EmDash 1.6 (`~1.6.0`) and Astro 7 (`^7.3.0`), with `kysely` and `zod` as peer dependencies.
 - Node 22.23.4 or later.
 - An e-mail provider configured in EmDash. Without one, sign-ups answer "unavailable".
-- The site URL configured in EmDash. Confirmation links are absolute.
+- The public site URL, set as described in [Site URL](#site-url). Confirmation links are absolute, so without it sign-ups answer "unavailable".
 - Native plugins only: this package is not a sandboxed plugin and does not run on the Cloudflare sandbox.
 
 ## Install
@@ -67,6 +67,7 @@ is.
 | Variable | Needed | Purpose |
 | --- | --- | --- |
 | `WAITLIST_SECRET` | always | At least 32 characters. Derives subscriber ids and signs unsubscribe and export links. |
+| `EMDASH_SITE_URL` | always, unless `siteUrl` is set | Public origin of the site, such as `https://example.com`. |
 | `TURNSTILE_SECRET_KEY` | when `turnstile` is on | Secret key of the Cloudflare Turnstile widget. |
 | `EMDASH_TRUSTED_PROXY_HEADERS` | off Cloudflare, with Turnstile | Comma-separated header names EmDash reads the visitor IP from, such as `x-real-ip`. |
 
@@ -83,6 +84,19 @@ actions and the admin CSV download answer HTTP 503, and the reason is logged.
 Off Cloudflare, EmDash sees the address of your reverse proxy unless you declare which header carries the
 client address. Without `EMDASH_TRUSTED_PROXY_HEADERS`, Turnstile verifies the proxy's address instead of the
 visitor's.
+
+### Site URL
+
+Confirmation and unsubscribe links are absolute, and EmDash tells the plugin the site URL from one of these
+sources, in this order:
+
+1. the `siteUrl` option of `emdash()` in `astro.config.mjs`, for example `emdash({ siteUrl: "https://example.com", ... })`;
+2. the `EMDASH_SITE_URL` environment variable, or `SITE_URL` if it is not set;
+3. the Site URL setting stored by EmDash.
+
+The first two take an origin only (no path) with the `http` or `https` scheme. For the stored setting, EmDash
+accepts `https`, and `http` on loopback hosts only. Set one of them: the sample above sets none, so export
+`EMDASH_SITE_URL=https://example.com` where the server runs.
 
 ## Options
 
