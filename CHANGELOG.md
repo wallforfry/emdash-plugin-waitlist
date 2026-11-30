@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (unreleased)
+## 0.1.1 (2026-11-30)
 
 - When EmDash runs without a scheduler, the warning that expired sign-ups will not be purged automatically is
   logged once per process instead of on every sign-up and admin page visit. Errors while scheduling the purge
