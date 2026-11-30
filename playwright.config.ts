@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 import {
   databaseFile,
+  PURGE_DRIFT_DATABASE,
+  SITE_DATABASE,
   FIXTURE_DIR,
   PORTS,
   TURNSTILE_REJECTED_TOKEN,
@@ -14,9 +16,11 @@ const isCI = Boolean(process.env["CI"]);
 type Server = Readonly<{ port: number; database: string; turnstile: boolean }>;
 
 /** Turnstile on, for the browser tests with JavaScript. */
-const site: Server = { port: PORTS.site, database: databaseFile("e2e-site"), turnstile: true };
+const site: Server = { port: PORTS.site, database: databaseFile(SITE_DATABASE), turnstile: true };
 /** Turnstile off, for the sign-up without JavaScript. */
 const noJs: Server = { port: PORTS.noJs, database: databaseFile("e2e-no-js"), turnstile: false };
+/** Its own database: any other sign-up or admin call would restore the drifted schedule for the route under test. */
+const purgeDrift: Server = { port: PORTS.purgeDrift, database: databaseFile(PURGE_DRIFT_DATABASE), turnstile: false };
 
 const turnstileStub = {
   command: `node tests/e2e/stub-turnstile.ts ${PORTS.turnstileStub} ${TURNSTILE_TEST.secretKey} ${TURNSTILE_REJECTED_TOKEN}`,
@@ -60,7 +64,7 @@ export default defineConfig({
   projects: [
     {
       name: "site",
-      testIgnore: /no-js\.spec\.ts$/,
+      testIgnore: [/no-js\.spec\.ts$/, /purge-drift\.spec\.ts$/],
       use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${site.port}`, launchOptions: offline },
     },
     {
@@ -73,6 +77,13 @@ export default defineConfig({
         launchOptions: offline,
       },
     },
+    {
+      name: "purge-drift",
+      testMatch: /purge-drift\.spec\.ts$/,
+      fullyParallel: false,
+      workers: 1,
+      use: { ...devices["Desktop Chrome"], baseURL: `http://localhost:${purgeDrift.port}`, launchOptions: offline },
+    },
   ],
-  webServer: [turnstileStub, fixtureServer(site), fixtureServer(noJs)],
+  webServer: [turnstileStub, fixtureServer(site), fixtureServer(noJs), fixtureServer(purgeDrift)],
 });

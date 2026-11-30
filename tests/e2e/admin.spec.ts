@@ -1,7 +1,6 @@
-import { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import { databaseFile, FIXTURE_DIR } from "./fixture-env.js";
+import { expectConfiguredSchedule } from "./cron-table.js";
+import { SITE_DATABASE } from "./fixture-env.js";
 import {
   ADMIN_PAGE,
   address,
@@ -105,64 +104,8 @@ test("lists subscribers with their status, and its CSV download holds the confir
   await anonymous.dispose();
 });
 
-/** `purgeSchedule` resolved from `fixtures/site/astro.config.mjs`, which leaves the default. */
-const CONFIGURED_SCHEDULE = "17 3 * * *";
-const DRIFTED_SCHEDULE = "0 5 * * *";
-/** Covers the server's own writes to the database, which SQLite serialises. */
-const BUSY_TIMEOUT_MS = 5_000;
-
-const PURGE_TASK = { plugin: "waitlist", task: "purge" } as const;
-
-// EmDash exposes no cron API: these read and write its internal `_emdash_cron_tasks` table, and break if that changes.
-const openSiteDatabase = (readOnly: boolean): DatabaseSync =>
-  new DatabaseSync(fileURLToPath(new URL(`../../${FIXTURE_DIR}/${databaseFile("e2e-site")}`, import.meta.url)), {
-    readOnly,
-    timeout: BUSY_TIMEOUT_MS,
-  });
-
-const storedPurgeSchedule = (): unknown => {
-  const database = openSiteDatabase(true);
-  const row = database
-    .prepare("SELECT schedule FROM _emdash_cron_tasks WHERE plugin_id = ? AND task_name = ?")
-    .get(PURGE_TASK.plugin, PURGE_TASK.task);
-  database.close();
-  return row;
-};
-
-const storePurgeSchedule = (schedule: string): void => {
-  const database = openSiteDatabase(false);
-  const { changes } = database
-    .prepare("UPDATE _emdash_cron_tasks SET schedule = ? WHERE plugin_id = ? AND task_name = ?")
-    .run(schedule, PURGE_TASK.plugin, PURGE_TASK.task);
-  database.close();
-  expect(changes).toBe(1);
-};
-
-/**
- * Other workers drift the shared schedule too, each one reconciling it right after; polling waits out a drift
- * of theirs, and still fails when nothing reconciles one.
- */
-const expectConfiguredSchedule = () =>
-  expect.poll(storedPurgeSchedule).toEqual({ schedule: CONFIGURED_SCHEDULE });
-
 test("schedules the purge on install", async ({ request }) => {
   // The first request boots EmDash's runtime, which runs `plugin:install`.
   expect((await request.get("/")).ok()).toBe(true);
-  await expectConfiguredSchedule();
-});
-
-test("a sign-up restores a purge schedule that drifted", async ({ request, baseURL }) => {
-  expect((await request.get("/")).ok()).toBe(true);
-  storePurgeSchedule(DRIFTED_SCHEDULE);
-  const signUp = await postForm(request, baseURL, ROUTES.subscribe, subscribeForm(address("drifted-purge"), "en"));
-  expect(signUp.status()).toBe(303);
-  await expectConfiguredSchedule();
-});
-
-test("an admin page load restores a purge schedule that drifted", async ({ request }) => {
-  await openAdminSession(request);
-  storePurgeSchedule(DRIFTED_SCHEDULE);
-  const load = await request.post(ROUTES.admin, { data: { type: "page_load" }, headers: EMDASH_REQUEST });
-  expect(load.status()).toBe(200);
-  await expectConfiguredSchedule();
+  await expectConfiguredSchedule(SITE_DATABASE);
 });
