@@ -1,3 +1,4 @@
+import { donePath, type LinkResult } from "../core/links.js";
 import type { SubscriberStore } from "../core/store.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { confirm, unsubscribe, type Policy } from "../core/subscribers.js";
@@ -19,14 +20,12 @@ export type LinkDeps = Readonly<{
 
 export type LinkOutcome = Readonly<{ status: 303; location: string }> | Readonly<{ status: 503 }>;
 
-type LinkResult = "confirmed" | "expired" | "invalid" | "unsubscribed";
-
 const field = (entries: readonly FormEntry[], name: string): string =>
   entries.find((entry) => entry.name === name)?.value ?? "";
 
 const doneLocation = (options: ResolvedOptions, result: LinkResult, requestedLocale: string): string => {
   const locale = options.locales.find((candidate) => candidate === requestedLocale) ?? options.defaultLocale;
-  return `${options.basePath}/done?${new URLSearchParams({ r: result, l: locale }).toString()}`;
+  return donePath({ basePath: options.basePath, result, locale });
 };
 
 const answerLink =
