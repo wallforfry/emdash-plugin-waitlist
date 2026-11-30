@@ -53,6 +53,21 @@ describe("resolveOptions", () => {
     expect(() => resolveOptions({ siteName: "A", purgeSchedule: "* * *" })).toThrow(/purgeSchedule/));
   test("an unknown message key throws", () =>
     expect(() => resolveOptions({ siteName: "A", messages: { en: { bogus: "x" } } })).toThrow(/messages/));
+  test("an email.body override keeping both links is accepted", () =>
+    expect(
+      resolveOptions({ siteName: "A", messages: { fr: { "email.body": "Oui : {confirmUrl}\nNon : {unsubscribeUrl}" } } })
+        .messages.fr?.["email.body"],
+    ).toBe("Oui : {confirmUrl}\nNon : {unsubscribeUrl}"));
+  test.each<[string, string, RegExp]>([
+    ["en", "Hello {unsubscribeUrl}", /messages\.en\.email\.body: must contain \{confirmUrl\}$/m],
+    ["fr", "Bonjour {confirmUrl}", /messages\.fr\.email\.body: must contain \{unsubscribeUrl\}$/m],
+    ["en", "Hello", /messages\.en\.email\.body: must contain \{confirmUrl\} and \{unsubscribeUrl\}$/m],
+  ])("an %s email.body override without a link throws and names it", (locale, body, message) =>
+    expect(() => resolveOptions({ siteName: "A", messages: { [locale]: { "email.body": body } } })).toThrow(message));
+  test("other overrides need no placeholder", () =>
+    expect(resolveOptions({ siteName: "A", messages: { en: { "email.subject": "Hi" } } }).messages.en).toEqual({
+      "email.subject": "Hi",
+    }));
   test("every invalid field is listed in one error", () =>
     expect(() => resolveOptions({ pendingTtlDays: 0, basePath: "x" })).toThrow(
       /siteName[\s\S]*pendingTtlDays[\s\S]*basePath/,

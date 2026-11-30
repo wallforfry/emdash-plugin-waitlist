@@ -11,7 +11,16 @@ type Locale = (typeof LOCALES)[number];
 const BASE_PATH = /^(?:\/(?!\.+(?:\/|$))[A-Za-z0-9._~-]+)+$/;
 const CRON_FIELDS = 5;
 
-const messageOverrides = z.partialRecord(z.enum(MESSAGE_KEYS), z.string());
+/** Without the first link nobody can confirm, without the second the mail has no way out. */
+const MAIL_LINKS = ["{confirmUrl}", "{unsubscribeUrl}"] as const;
+
+const messageOverrides = z.partialRecord(z.enum(MESSAGE_KEYS), z.string()).superRefine((overrides, ctx) => {
+  const body = overrides["email.body"];
+  const missing = body === undefined ? [] : MAIL_LINKS.filter((link) => !body.includes(link));
+  if (missing.length > 0) {
+    ctx.addIssue({ code: "custom", path: ["email.body"], message: `must contain ${missing.join(" and ")}` });
+  }
+});
 
 const optionsSchema = z
   .strictObject({

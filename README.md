@@ -220,8 +220,8 @@ Placeholders, written `{name}`:
 - `{email}`: `admin.deleteConfirm`. `{count}`: `admin.purged`. `{minutes}`: `admin.downloadHint`.
 
 An unknown placeholder is left as written. An `email.body` override must keep `{confirmUrl}` and
-`{unsubscribeUrl}`: without the first nobody can confirm, without the second the message has no way out. The
-package does not check for them.
+`{unsubscribeUrl}`: without the first nobody can confirm, without the second the message has no way out. An
+override missing either fails the build with an error naming the locale and the missing placeholder.
 
 The admin page is shown in `defaultLocale`.
 
