@@ -12,3 +12,4 @@ playwright-report/
 fixtures/site/data/
 fixtures/site/uploads/
 fixtures/site/emdash-env.d.ts
+.superpowers/

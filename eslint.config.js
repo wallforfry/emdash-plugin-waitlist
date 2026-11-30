@@ -9,6 +9,7 @@ export default tseslint.config(
       "node_modules",
       "test-results",
       "playwright-report",
+      ".astro",
       "fixtures/site/.astro",
       "fixtures/site/data",
       "fixtures/site/emdash-env.d.ts",

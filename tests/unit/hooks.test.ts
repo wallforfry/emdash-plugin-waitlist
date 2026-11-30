@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { resolveOptions } from "../../src/options.js";
-import { ensurePurgeScheduled, PURGE_TASK, type SchedulingContext } from "../../src/plugin/hooks.js";
+import { createPurgeScheduler, PURGE_TASK, type SchedulingContext } from "../../src/plugin/hooks.js";
 
 type Task = Readonly<{ name: string; schedule: string }>;
 type Line = Readonly<{ level: string; message: string }>;
@@ -10,8 +10,10 @@ const OPTIONS = resolveOptions({ siteName: "Acme", purgeSchedule: "0 4 * * *" })
 let tasks: Map<string, Task>;
 let scheduled: Task[];
 let lines: Line[];
+let ensurePurgeScheduled: ReturnType<typeof createPurgeScheduler>;
 
 beforeEach(() => {
+  ensurePurgeScheduled = createPurgeScheduler();
   tasks = new Map();
   scheduled = [];
   lines = [];
@@ -60,6 +62,19 @@ describe("ensurePurgeScheduled", () => {
   test("warns when cron is unavailable", async () => {
     await ensurePurgeScheduled({ log }, OPTIONS);
     expect(lines).toEqual([{ level: "warn", message: expect.stringContaining("cron is unavailable") }]);
+  });
+
+  test("warns once per process when cron stays unavailable", async () => {
+    await ensurePurgeScheduled({ log }, OPTIONS);
+    await ensurePurgeScheduled({ log }, OPTIONS);
+    expect(lines).toEqual([{ level: "warn", message: expect.stringContaining("cron is unavailable") }]);
+  });
+
+  test("logs every failure, not only the first", async () => {
+    const failing = context(fakeCron({ list: async () => Promise.reject(new Error("no table")) }));
+    await ensurePurgeScheduled(failing, OPTIONS);
+    await ensurePurgeScheduled(failing, OPTIONS);
+    expect(lines.map((line) => line.level)).toEqual(["error", "error"]);
   });
 
   test.each([

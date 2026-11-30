@@ -33,6 +33,6 @@ const warmUpAdmin = async (port: number): Promise<void> => {
 };
 
 export default async function prepareServers(): Promise<void> {
-  await Promise.all([PORTS.site, PORTS.noJs].map(prepareServer));
+  await Promise.all([PORTS.site, PORTS.noJs, PORTS.purgeDrift].map(prepareServer));
   await warmUpAdmin(PORTS.site);
 }

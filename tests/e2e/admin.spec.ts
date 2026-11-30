@@ -1,7 +1,6 @@
-import { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import { databaseFile, FIXTURE_DIR } from "./fixture-env.js";
+import { expectConfiguredSchedule } from "./cron-table.js";
+import { SITE_DATABASE } from "./fixture-env.js";
 import {
   ADMIN_PAGE,
   address,
@@ -108,14 +107,5 @@ test("lists subscribers with their status, and its CSV download holds the confir
 test("schedules the purge on install", async ({ request }) => {
   // The first request boots EmDash's runtime, which runs `plugin:install`.
   expect((await request.get("/")).ok()).toBe(true);
-  // EmDash exposes no cron API: this reads its internal `_emdash_cron_tasks` table, and breaks if that changes.
-  const database = new DatabaseSync(
-    fileURLToPath(new URL(`../../${FIXTURE_DIR}/${databaseFile("e2e-site")}`, import.meta.url)),
-    { readOnly: true },
-  );
-  const purge = database
-    .prepare("SELECT schedule FROM _emdash_cron_tasks WHERE plugin_id = ? AND task_name = ?")
-    .get("waitlist", "purge");
-  database.close();
-  expect(purge).toEqual({ schedule: "17 3 * * *" });
+  await expectConfiguredSchedule(SITE_DATABASE);
 });
