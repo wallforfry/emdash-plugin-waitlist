@@ -22,8 +22,18 @@ export type SubscribeFormResult = Readonly<
   | { ok: false; field: "bot" }
 >;
 
-const HONEYPOT_FIELD = "website";
-const TURNSTILE_FIELD = "cf-turnstile-response";
+/** Field names of the sign-up form; Turnstile injects its own field under that name. */
+export const SUBSCRIBE_FIELDS = {
+  email: "email",
+  consent: "consent",
+  locale: "locale",
+  returnTo: "returnTo",
+  honeypot: "website",
+  turnstile: "cf-turnstile-response",
+} as const;
+
+/** Value a checked checkbox without a `value` attribute submits. */
+export const CONSENT_VALUE = "on";
 const BACKSLASH = 0x5c;
 const FIRST_PRINTABLE = 0x20;
 const LAST_PRINTABLE = 0x7e;
@@ -49,17 +59,17 @@ export const parseSubscribeForm = (
   entries: readonly FormEntry[],
   config: SubscribeFormConfig,
 ): SubscribeFormResult => {
-  if (firstValue(entries, HONEYPOT_FIELD) !== "") return { ok: false, field: "bot" };
+  if (firstValue(entries, SUBSCRIBE_FIELDS.honeypot) !== "") return { ok: false, field: "bot" };
 
-  const requestedLocale = firstValue(entries, "locale");
+  const requestedLocale = firstValue(entries, SUBSCRIBE_FIELDS.locale);
   const locale = config.locales.includes(requestedLocale) ? requestedLocale : config.defaultLocale;
-  const returnTo = safeReturnPath(firstValue(entries, "returnTo"));
+  const returnTo = safeReturnPath(firstValue(entries, SUBSCRIBE_FIELDS.returnTo));
   const fail = (field: FieldError): SubscribeFormResult => ({ ok: false, field, returnTo, locale });
 
-  const email = normalizeEmail(firstValue(entries, "email"));
+  const email = normalizeEmail(firstValue(entries, SUBSCRIBE_FIELDS.email));
   if (email === null) return fail("email");
-  if (firstValue(entries, "consent") !== "on") return fail("consent");
-  const token = firstValue(entries, TURNSTILE_FIELD);
+  if (firstValue(entries, SUBSCRIBE_FIELDS.consent) !== CONSENT_VALUE) return fail("consent");
+  const token = firstValue(entries, SUBSCRIBE_FIELDS.turnstile);
   if (config.turnstile && token === "") return fail("captcha");
 
   return {
