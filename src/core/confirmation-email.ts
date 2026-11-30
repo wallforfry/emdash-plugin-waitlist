@@ -1,5 +1,6 @@
 import { formatMessage } from "../messages/index.js";
 import type { Messages } from "../messages/index.js";
+import { pageLink } from "./links.js";
 
 type ConfirmationEmailInput = Readonly<{
   to: string;
@@ -14,23 +15,20 @@ type ConfirmationEmailInput = Readonly<{
   replyTo?: string;
 }>;
 
-type ConfirmationEmail = Readonly<{
+export type ConfirmationEmail = Readonly<{
   to: string;
   subject: string;
   text: string;
   replyTo?: string;
 }>;
 
-const link = (origin: string, path: string, token: string, locale: string): string =>
-  `${origin}${path}?t=${encodeURIComponent(token)}&l=${encodeURIComponent(locale)}`;
-
 export const buildConfirmationEmail = (input: ConfirmationEmailInput): ConfirmationEmail => {
-  const origin = `${input.siteUrl.replace(/\/$/, "")}${input.basePath}`;
+  const { siteUrl, basePath, locale } = input;
   const values = {
     siteName: input.siteName,
     days: input.days,
-    confirmUrl: link(origin, "/confirm", input.confirmToken, input.locale),
-    unsubscribeUrl: link(origin, "/unsubscribe", input.unsubscribeToken, input.locale),
+    confirmUrl: pageLink({ siteUrl, basePath, locale, page: "confirm", token: input.confirmToken }),
+    unsubscribeUrl: pageLink({ siteUrl, basePath, locale, page: "unsubscribe", token: input.unsubscribeToken }),
   };
   return {
     to: input.to,
