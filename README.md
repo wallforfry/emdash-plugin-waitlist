@@ -114,7 +114,7 @@ Options must be plain JSON: no functions.
 | `replyTo` | `string` | none | Reply-To of the confirmation e-mail. A valid address. |
 | `basePath` | `string` | `"/waitlist"` | Where the pages are mounted. Slash-separated segments of letters, digits and `. _ ~ -`, no trailing slash, no segment made of dots only. |
 | `stylesheet` | `string` | none | Same-origin absolute path of a stylesheet the pages load, such as `/waitlist.css`. |
-| `purgeSchedule` | `string` | `"17 3 * * *"` | Five-field cron expression of the purge of expired pending sign-ups. |
+| `purgeSchedule` | `string` | `"17 3 * * *"` | Five-field cron expression of the purge of expired pending sign-ups. A changed schedule takes effect on the next sign-up or admin page visit. |
 
 ## The form
 
@@ -308,7 +308,8 @@ Data is deleted:
 - immediately, when the subscriber uses their unsubscribe link: the whole document goes;
 - for a pending sign-up, after `pendingTtlDays`, by the purge (`purgeSchedule`, 03:17 every night by
   default). The purge needs EmDash cron: without it the plugin logs a warning, and the purge button of the
-  admin page does the job;
+  admin page does the job. Every sign-up and admin page visit checks the scheduled task and reschedules it
+  when it is missing or when `purgeSchedule` changed;
 - on demand, by an administrator, from the admin page.
 
 A visitor who signs up again within ten minutes of the previous attempt gets no new e-mail, and an address

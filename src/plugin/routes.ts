@@ -15,10 +15,10 @@ import { handleAdmin } from "./admin.js";
 import { currentEnvironment, storeOf } from "./context.js";
 import type { Environment } from "./environment.js";
 import { exportCsv, handleExportDownload, handleImport } from "./export-handlers.js";
+import { ensurePurgeScheduled } from "./hooks.js";
 import { handleConfirm, handleUnsubscribe, type LinkOutcome } from "./link-handlers.js";
 import { policyOf } from "./policy.js";
 import { handleSubscribe } from "./subscribe-handler.js";
-
 
 const textEntries = (data: PluginFormData): readonly FormEntry[] =>
   data.entries.flatMap((entry) => (entry.kind === "text" ? [{ name: entry.name, value: entry.value }] : []));
@@ -64,8 +64,9 @@ const publicRoutes = (options: ResolvedOptions): Record<string, PluginRoute> => 
     methods: ["POST"],
     request: { body: "form-data" },
     response: "raw",
-    handler: async (ctx) =>
-      seeOther(
+    handler: async (ctx) => {
+      await ensurePurgeScheduled(ctx, options);
+      return seeOther(
         await handleSubscribe(
           {
             options,
@@ -81,7 +82,8 @@ const publicRoutes = (options: ResolvedOptions): Record<string, PluginRoute> => 
           },
           textEntries(ctx.input),
         ),
-      ),
+      );
+    },
   }),
   confirm: definePluginRoute({
     public: true,
@@ -143,8 +145,9 @@ const privateRoutes = (options: ResolvedOptions): Record<string, PluginRoute> =>
   admin: definePluginRoute({
     methods: ["POST"],
     request: { body: "json" },
-    handler: async (ctx) =>
-      handleAdmin(
+    handler: async (ctx) => {
+      await ensurePurgeScheduled(ctx, options);
+      return handleAdmin(
         {
           store: storeOf(ctx),
           policy: policyOf(options, configuredSecret(currentEnvironment())),
@@ -154,7 +157,8 @@ const privateRoutes = (options: ResolvedOptions): Record<string, PluginRoute> =>
           downloadEndpoint: absoluteUrl(ctx, `${ROUTE_PREFIX}/export-download`),
         },
         ctx.input,
-      ),
+      );
+    },
   }),
 });
 
