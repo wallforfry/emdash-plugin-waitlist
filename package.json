@@ -48,6 +48,7 @@
     "prepack": "pnpm build",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "check:astro": "astro check --tsconfig tsconfig.astro.json",
     "test": "vitest run tests/unit tests/integration",
     "pretest:e2e": "pnpm install --frozen-lockfile --offline",
     "test:e2e": "NODE_OPTIONS=--disable-warning=ExperimentalWarning playwright test"
@@ -58,6 +59,7 @@
     "zod": "^4.6.0"
   },
   "devDependencies": {
+    "@astrojs/check": "^0.9.12",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@emdash-cms/blocks": "1.6.0",
