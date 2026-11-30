@@ -54,7 +54,8 @@ French shipped as a second locale.
   allowed on public routes (`plugins/route-wire.ts:27-40, 246-271`). Hence pages come from Astro.
 - Plugins cannot inject Astro routes; an Astro integration with `injectRoute` is required.
 - Plugins cannot create content collections. Plugin storage: `storage: { name: { indexes, uniqueIndexes } }`,
-  with `compareAndSet(id, null, data)` = atomic insert-if-absent and revision-checked update
+  with `compareAndSet(id, null, data)` = atomic insert-if-absent and revision-checked update, and
+  `compareAndDelete(id, revision)` = revision-checked delete
   (`database/repositories/plugin-storage.ts:203-296`).
 - `ctx.email.send({ to, replyTo, subject, text, html })` exists with capability `email:send` and a
   configured provider (built-in SMTP or console in dev) (`plugins/context.ts:1870-1901`). No `from`:
@@ -63,8 +64,7 @@ French shipped as a second locale.
   (`plugins/request-meta.ts:95-140`).
 - Private routes accept EmDash API tokens with scope `admin`, without the CSRF header
   (`plugins/http-route-dispatch.ts:50-79`).
-- `ctx.cron.schedule(name, { schedule })` plus a `cron` hook.
-- `kysely` and `@emdash-cms/auth` share instances with emdash: peer dependencies, never bundled.
+- `ctx.cron.schedule(name, { schedule })` and `ctx.cron.list()`, plus a `cron` hook.
 
 ## Approaches considered
 
@@ -97,12 +97,12 @@ export default defineConfig({
 - Default export `waitlist(options)` returns the Astro integration with a `plugin` property holding the
   EmDash descriptor: one options object, one source of truth.
 - `astro add emdash-plugin-waitlist` adds the integration; the README documents the `plugins` line. In
-  `astro:config:done` the integration fails the build when the plugin descriptor is not registered in
-  emdash (missing input is a failure, never a silent no-op).
+  `astro:config:setup` the integration fails the build when the plugin descriptor is not registered in
+  emdash (missing input is a failure, never a silent no-op), whichever of the two integrations comes first.
 - Exports: `.` (integration, types), `./plugin` (native entrypoint `createPlugin`),
   `./WaitlistForm.astro` (component), internal page modules for `injectRoute`.
 - Plugin id `waitlist`, storage collection `subscribers`.
-- Peer dependencies: `astro`, `emdash@~1.6`, `kysely`, `@emdash-cms/auth` at the versions emdash uses.
+- Peer dependencies: `astro` `^7.3.0`, `emdash` `~1.6.0`, `zod` `^4.6.0`. No runtime dependency of its own.
 
 ### Options (validated once, at config time, by a schema)
 
@@ -112,15 +112,20 @@ export default defineConfig({
 | `locales` | `["en"]` | Subset of shipped `en`, `fr` |
 | `defaultLocale` | first of `locales` | |
 | `messages` | `{}` | Per-locale partial overrides of any string |
-| `pendingTtl` | `7 days` | Unconfirmed sign-ups purged after, confirmation refused after |
+| `pendingTtlDays` | `7` | Integer from 1 to 90. Unconfirmed sign-ups purged after, confirmation refused after |
 | `turnstile` | off | `{ siteKey }`; secret from env `TURNSTILE_SECRET_KEY` |
 | `replyTo` | none | Sender itself is EmDash's SMTP config |
-| `basePath` | `/waitlist` | Injected pages: `<basePath>/confirm`, `/unsubscribe`, `/done` |
-| `purgeSchedule` | `"17 3 * * *"` | Cron |
+| `basePath` | `/waitlist` | Injected pages: `<basePath>/confirm`, `/unsubscribe`, `/done`. Slash-separated segments of `A-Z a-z 0-9 . _ ~ -`, none made of dots alone, no trailing slash |
+| `stylesheet` | none | Same-origin absolute path of printable ASCII, linked by the injected pages after their default styles |
+| `purgeSchedule` | `"17 3 * * *"` | Five-field cron expression. Reconciled on install, activate, every sign-up and every admin visit: the purge task is (re)scheduled when absent or on another schedule |
 
-Secrets only from env: `WAITLIST_SECRET` (at least 32 chars, required), `TURNSTILE_SECRET_KEY` (when
-Turnstile is on). Missing or short secret: subscribe answers "unavailable" and logs once; build-time
-check where the env is visible.
+An `email.body` override must contain `{confirmUrl}` and `{unsubscribeUrl}`; validation names the
+locale and the missing placeholder otherwise.
+
+Secrets only from env, read at request time: `WAITLIST_SECRET` (at least 32 chars, required),
+`TURNSTILE_SECRET_KEY` (when Turnstile is on). No build-time check. Missing or short secret: every
+refused request logs the reason; subscribe answers "unavailable", confirm and unsubscribe answer `503`,
+the export download answers `503`.
 
 ### Data
 
@@ -135,11 +140,13 @@ type Subscriber = Readonly<{
   status: "pending" | "confirmed";
   createdAt: string;          // ISO, refreshed on re-subscribe while pending
   confirmedAt: string | null;
-  confirmTokenHash: string | null; // sha256 hex of a 32-byte random token, null once confirmed
+  confirmTokenHash: string | null; // sha256 hex of a 32-byte random token, kept after confirmation
 }>;
 ```
 
-Indexes: `status`, `createdAt`, `confirmTokenHash`.
+Indexes: `status`, `createdAt`, `confirmTokenHash`, `["status", "createdAt"]`. The hash is kept after
+confirmation so that a second click on the link still resolves to `confirmed`; imported subscribers have
+none.
 
 Rotating `WAITLIST_SECRET` changes every id and invalidates every unsubscribe link: documented as
 "do not rotate without migrating"; no dual-key path in v1.
@@ -158,41 +165,49 @@ query string (PRG).
    - pending otherwise: revision-checked update with a new token and `createdAt`, send mail;
    - confirmed: no write, no mail, same success answer (no enumeration).
    Redirect to `returnTo?waitlist=ok` or `?waitlist=error&field=<email|consent|captcha|unavailable>`.
+   A filled honeypot answers `303` to `/?waitlist=ok` with no write. A failed mail answers
+   "unavailable" and removes the pending document it wrote (revision-checked), so a retry inside the
+   cooldown mails again. Turnstile on without `TURNSTILE_SECRET_KEY` answers "unavailable".
 2. **Mail**: text body in the subscriber's locale with confirm and unsubscribe links to the injected
    pages (`<site>/<basePath>/confirm?t=...`, `/unsubscribe?t=...`). Site URL from EmDash's site config.
 3. **Confirm**: GET page renders a single POST button to `.../confirm`; the route looks the token hash
-   up, refuses past `pendingTtl`, sets confirmed and clears the hash (idempotent), redirects to
+   up, refuses past `pendingTtlDays`, sets confirmed (idempotent, the hash stays), redirects to
    `<basePath>/done?r=confirmed|invalid|expired&l=<locale>`.
 4. **Unsubscribe**: token `id.HMAC(id)` (HKDF info `emdash-plugin-waitlist/unsubscribe/v1`, constant-time
    compare). GET page with POST button; the route deletes the document immediately (no trash), redirects
    to `done?r=unsubscribed|invalid`. Deleting an absent document still answers `unsubscribed`.
-5. **Purge**: cron deletes pending documents older than `pendingTtl`, scheduled on `plugin:install` and
-   `plugin:activate`.
+5. **Purge**: cron deletes pending documents older than `pendingTtlDays`, scheduled as described for
+   `purgeSchedule`. It re-reads each listed document, re-checks status and age, and deletes it with a
+   revision-checked `compareAndDelete`, so a confirmation or re-subscribe landing meanwhile survives.
 
 ### Admin (Block Kit, route `admin`)
 
-Counts (confirmed, pending), a paginated table of subscribers (e-mail, status, dates), delete one
+Counts (confirmed, pending), a table of every subscriber whatever the status (e-mail, status, dates),
+newest first, 25 per page; a stale cursor falls back to the first page with a notice. Delete one
 subscriber (with confirm, for erasure requests), "purge now", "download CSV".
 
 ### Export and import
 
 - `GET .../export`, private, EmDash API token with scope `admin`: CSV `email,locale,createdAt,confirmedAt,unsubscribeUrl`,
-  confirmed only, cells starting with `= + - @` neutralised.
-- Browser download from the admin page: page load issues a URL to a public `export` variant signed with
-  HMAC and a 5-minute expiry, since a plain link cannot carry the CSRF header.
-- `POST .../import`, private, API token: JSON array of `{ email, locale, createdAt, confirmedAt }`,
-  imported as confirmed, insert-if-absent, report `{ imported, skipped }`. Generic (other list
-  providers) and the path for migrating an existing list.
+  confirmed only, cells starting with `=`, `+`, `-`, `@`, a tab or a carriage return neutralised.
+- Browser download from the admin page: page load issues a URL to the public route `export-download`
+  with `exp` and an HMAC `sig` (5-minute expiry), since a plain link cannot carry the CSRF header. A bad
+  or expired signature answers `403`.
+- `POST .../import`, private, API token: JSON array of at most 1000 `{ email, locale, createdAt, confirmedAt }`,
+  imported as confirmed, insert-if-absent, report `{ imported, skipped }`. The whole body is validated
+  first: any invalid row answers `400` with the issues and imports nothing. An existing address, whatever
+  its status, is skipped. Generic (other list providers) and the path for migrating an existing list.
 
 ### Pages and form
 
 - `WaitlistForm.astro` props: `locale`, `returnTo` (defaults to current path plus `#waitlist`),
   `class`. Semantic markup, class hooks, no imposed styles; shows feedback from the query string;
-  Turnstile widget and its small enable-on-callback script only when enabled.
+  Turnstile widget and its small enable-on-callback script only when enabled; the script also
+  re-enables the button after 10 s or on a widget or script error, so the server stays the judge.
 - Injected pages: minimal self-contained HTML, `noindex`, `Cache-Control: no-store`,
-  `Referrer-Policy: same-origin` (`no-referrer` makes the browser post `Origin: null`, which EmDash's
-  CSRF check rejects), styled through CSS custom properties a site can override in a
-  stylesheet.
+  `Referrer-Policy: same-origin` as a header and a `<meta name="referrer">` (`no-referrer` makes the
+  browser post `Origin: null`, which EmDash's CSRF check rejects), styled through CSS custom properties
+  a site can override in the `stylesheet` option.
 
 ### Repository and tooling
 
@@ -210,13 +225,14 @@ mechanisms (trash, guards, lazy seed, serial queue, migration from the older sto
 ### Migrating an existing list
 
 Documented in the README: run the package beside the old flow until pending sign-ups have had
-`pendingTtl` to confirm, then import confirmed subscribers through `import` with an API token, check
+`pendingTtlDays` to confirm, then import confirmed subscribers through `import` with an API token, check
 the counts, and remove the old code.
 
 ### Facts settled during review
 
 - `plugin:install` fires on first boot for config-declared plugins, so the cron gets scheduled
-  (`emdash-runtime.ts:1727-1802`).
+  (`emdash-runtime.ts:1727-1802`). Install and activate run once per database, hence the reconcile of
+  `purgeSchedule` on later requests.
 - Storage supports range filters and `count`: purge and admin counts need no raw SQL
   (`plugins/types.ts:152`, `plugin-storage.ts:409,580`).
 - Raw CSV with `content-disposition` passes (`plugins/route-wire.ts:18,27-43`); Block Kit has a `link`
@@ -230,6 +246,6 @@ the counts, and remove the old code.
 
 - Module layout and names inside the package, as long as the pure core stays free of `emdash` imports
   and is unit-testable.
-- How the integration detects the plugin registration in `astro:config:done`.
+- How the integration detects the plugin registration in `astro:config:setup`.
 - Exact Block Kit blocks, pagination size, and copy wording in both locales.
 - How the fixture site boots for e2e (seed, dev bypass), reusing the original harness where it fits.
