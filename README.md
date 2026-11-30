@@ -313,7 +313,8 @@ Data is deleted:
 - on demand, by an administrator, from the admin page.
 
 A visitor who signs up again within ten minutes of the previous attempt gets no new e-mail, and an address
-that is already confirmed gets none. The answer does not show either case.
+that is already confirmed gets none. A sign-up whose confirmation e-mail fails to send is withdrawn, so
+trying again sends one. The answer does not show either case.
 
 ## Rotating `WAITLIST_SECRET`
 
