@@ -12,7 +12,7 @@ const { lang, title, stylesheet } = Astro.props;
     <meta name="robots" content="noindex" />
     <meta name="referrer" content="no-referrer" />
     <title>{title}</title>
-    <style is:global>
+    <style is:inline>
       :where(:root) {
         color-scheme: light dark;
         --waitlist-bg: #ffffff;
