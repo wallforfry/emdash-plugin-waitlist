@@ -67,6 +67,11 @@ describe("waitlist integration", () => {
       "emdash-plugin-waitlist: add `list.plugin` to emdash({ plugins })",
     ));
 
+  test("accepts the waitlist integration listed before EmDash", () =>
+    expect(
+      runSetup(registered({ siteName: "Acme" }), [...EMDASH].reverse()).routes.map((route) => route.pattern),
+    ).toEqual(["/waitlist/confirm", "/waitlist/unsubscribe", "/waitlist/done"]));
+
   test("throws on invalid options when called", () =>
     expect(() => waitlist({ siteName: "" })).toThrow("Invalid waitlist options"));
 });
