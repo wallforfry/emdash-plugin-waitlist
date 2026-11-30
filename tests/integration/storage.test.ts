@@ -135,4 +135,15 @@ describe("against EmDash plugin storage on SQLite", () => {
     expect((await listConfirmed(store)).items).toEqual([]);
     expect((await store.query({ where: { status: "confirmed" } })).items).toEqual([]);
   });
+
+  test("every read that drops a document reports its id", async () => {
+    const dropped: string[] = [];
+    const reporting = subscriberStore(repository, (id) => dropped.push(id));
+    await repository.put("broken", { email: "broken@x.test", status: "confirmed" });
+    await reporting.get("broken");
+    await reporting.getVersioned("broken");
+    await reporting.query({ where: { status: "confirmed" } });
+    await reporting.get("absent");
+    expect(dropped).toEqual(["broken", "broken", "broken"]);
+  });
 });

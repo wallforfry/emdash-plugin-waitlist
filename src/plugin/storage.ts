@@ -21,25 +21,35 @@ export const isSubscriber = (value: unknown): value is Subscriber =>
   "confirmTokenHash" in value &&
   (value.confirmTokenHash === null || typeof value.confirmTokenHash === "string");
 
-/** Reads drop documents that fail `isSubscriber`; writes pass through. */
-export const subscriberStore = (collection: StorageCollection<unknown>): SubscriberStore => ({
-  get: async (id) => {
-    const value = await collection.get(id);
-    return isSubscriber(value) ? value : null;
-  },
-  getVersioned: async (id) => {
-    const found = await collection.getVersioned(id);
-    return found !== null && isSubscriber(found.value) ? { value: found.value, revision: found.revision } : null;
-  },
-  compareAndSet: (id, expectedRevision, data) => collection.compareAndSet(id, expectedRevision, data),
-  delete: (id) => collection.delete(id),
-  compareAndDelete: (id, expectedRevision) => collection.compareAndDelete(id, expectedRevision),
-  query: async (options): Promise<PaginatedResult<Readonly<{ id: string; data: Subscriber }>>> => {
-    const page = await collection.query(options);
-    return {
-      ...page,
-      items: page.items.flatMap(({ id, data }) => (isSubscriber(data) ? [{ id, data }] : [])),
-    };
-  },
-  count: (where) => collection.count(where),
-});
+/** Reads drop documents that fail `isSubscriber` and report their id to `onInvalid`; writes pass through. */
+export const subscriberStore = (
+  collection: StorageCollection<unknown>,
+  onInvalid: (id: string) => void = () => undefined,
+): SubscriberStore => {
+  const valid = (id: string, value: unknown): value is Subscriber => {
+    if (isSubscriber(value)) return true;
+    onInvalid(id);
+    return false;
+  };
+  return {
+    get: async (id) => {
+      const value = await collection.get(id);
+      return value !== null && valid(id, value) ? value : null;
+    },
+    getVersioned: async (id) => {
+      const found = await collection.getVersioned(id);
+      return found !== null && valid(id, found.value) ? { value: found.value, revision: found.revision } : null;
+    },
+    compareAndSet: (id, expectedRevision, data) => collection.compareAndSet(id, expectedRevision, data),
+    delete: (id) => collection.delete(id),
+    compareAndDelete: (id, expectedRevision) => collection.compareAndDelete(id, expectedRevision),
+    query: async (options): Promise<PaginatedResult<Readonly<{ id: string; data: Subscriber }>>> => {
+      const page = await collection.query(options);
+      return {
+        ...page,
+        items: page.items.flatMap(({ id, data }) => (valid(id, data) ? [{ id, data }] : [])),
+      };
+    },
+    count: (where) => collection.count(where),
+  };
+};
