@@ -15,7 +15,7 @@
     "build": "tsc -p tsconfig.build.json",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run tests/unit tests/integration --passWithNoTests",
+    "test": "vitest run tests/unit tests/integration",
     "test:e2e": "playwright test"
   },
   "peerDependencies": {
