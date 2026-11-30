@@ -1,0 +1,27 @@
+{
+  "name": "emdash-plugin-waitlist-fixture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "mkdir -p data && astro dev"
+  },
+  "dependencies": {
+    "@astrojs/node": "11.1.14",
+    "@astrojs/react": "7.1.9",
+    "astro": "^7.4.13",
+    "emdash": "1.6.0",
+    "emdash-plugin-waitlist": "workspace:*",
+    "kysely": "0.29.9",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.0"
+  },
+  "dependenciesMeta": {
+    "emdash-plugin-waitlist": {
+      "injected": true
+    }
+  },
+  "emdash": {
+    "seed": "seed/seed.json"
+  }
+}
