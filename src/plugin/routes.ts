@@ -142,7 +142,9 @@ const privateRoutes = (options: ResolvedOptions): Record<string, PluginRoute> =>
       return { imported: outcome.imported, skipped: outcome.skipped };
     },
   }),
-  admin: {
+  admin: definePluginRoute({
+    methods: ["POST"],
+    request: { body: "json" },
     handler: async (ctx) =>
       handleAdmin(
         {
@@ -155,7 +157,7 @@ const privateRoutes = (options: ResolvedOptions): Record<string, PluginRoute> =>
         },
         ctx.input,
       ),
-  },
+  }),
 });
 
 export const createRoutes = (options: ResolvedOptions): Record<string, PluginRoute> => ({

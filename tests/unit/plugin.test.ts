@@ -32,8 +32,11 @@ describe("createPlugin", () => {
   test("export, import and admin are private", () => {
     expect(route("export")).toEqual({ public: undefined, methods: ["GET"], response: "raw", body: "none" });
     expect(route("import")).toEqual({ public: undefined, methods: ["POST"], response: undefined, body: "json" });
-    expect(route("admin")).toEqual({ public: undefined, methods: undefined, response: undefined, body: undefined });
+    expect(route("admin")).toEqual({ public: undefined, methods: ["POST"], response: undefined, body: "json" });
   });
+
+  test("every route declares its methods, so no GET reaches a state-changing handler", () =>
+    Object.values(plugin.routes).forEach((definition) => expect(definition.methods).toBeDefined()));
 
   test("invalid options fail at creation", () => expect(() => createPlugin({})).toThrow(/siteName/));
 });
