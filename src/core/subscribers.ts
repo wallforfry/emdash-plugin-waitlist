@@ -88,13 +88,20 @@ export const unsubscribe = async (
 
 export const purgePending = async (store: SubscriberStore, policy: Policy, clock: Clock): Promise<number> => {
   const cutoff = new Date(clock.now.getTime() - policy.pendingTtlMs).toISOString();
+  const purgeIfStillStale = async (id: string): Promise<boolean> => {
+    const current = await store.getVersioned(id);
+    if (current === null || current.value.status !== "pending" || ageMs(clock, current.value.createdAt) <= policy.pendingTtlMs) {
+      return false;
+    }
+    return (await store.compareAndDelete(id, current.revision)).applied;
+  };
   const purgePage = async (cursor: string | undefined, purged: number): Promise<number> => {
     const page = await store.query({
       where: { status: "pending", createdAt: { lt: cutoff } },
       limit: PURGE_PAGE_SIZE,
       ...(cursor === undefined ? {} : { cursor }),
     });
-    const deleted = (await Promise.all(page.items.map(({ id }) => store.delete(id)))).filter(Boolean).length;
+    const deleted = (await Promise.all(page.items.map(({ id }) => purgeIfStillStale(id)))).filter(Boolean).length;
     return page.hasMore && page.cursor !== undefined ? purgePage(page.cursor, purged + deleted) : purged + deleted;
   };
   return purgePage(undefined, 0);

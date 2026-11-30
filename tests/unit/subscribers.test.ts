@@ -260,6 +260,34 @@ describe("purgePending", () => {
     expect(store.all()).toEqual([]);
   });
 
+  test("a confirmation landing between the listing and the delete survives the purge", async () => {
+    const { confirmToken } = await mailed("a@b.test");
+    const racing: SubscriberStore = {
+      ...store,
+      getVersioned: async (id) => {
+        const read = await store.getVersioned(id);
+        await confirm(store, POLICY, at(6 * DAY), confirmToken);
+        return read;
+      },
+    };
+    expect(await purgePending(racing, POLICY, at(8 * DAY))).toBe(0);
+    expect(store.all()[0]?.data.status).toBe("confirmed");
+  });
+
+  test("a re-subscribe landing between the listing and the delete survives the purge", async () => {
+    await mailed("a@b.test");
+    const racing: SubscriberStore = {
+      ...store,
+      getVersioned: async (id) => {
+        const read = await store.getVersioned(id);
+        await subscribe(store, POLICY, at(8 * DAY), input("a@b.test"));
+        return read;
+      },
+    };
+    expect(await purgePending(racing, POLICY, at(8 * DAY))).toBe(0);
+    expect(store.all()).toHaveLength(1);
+  });
+
   test("concurrent purges end with nothing left and no error", async () => {
     await mailed("a@b.test");
     await mailed("b@b.test");
@@ -267,7 +295,7 @@ describe("purgePending", () => {
       purgePending(store, POLICY, at(8 * DAY)),
       purgePending(store, POLICY, at(8 * DAY)),
     ]);
-    expect(counts[0]! + counts[1]!).toBeGreaterThanOrEqual(2);
+    expect(counts.reduce((sum, n) => sum + n, 0)).toBe(2);
     expect(store.all()).toEqual([]);
   });
 });

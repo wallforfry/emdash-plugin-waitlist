@@ -28,6 +28,8 @@ export type VersionedValue<T> = Readonly<{ value: T; revision: string }>;
 
 export type ConditionalWriteResult = Readonly<{ applied: true; revision: string }> | Readonly<{ applied: false }>;
 
+export type ConditionalDeleteResult = Readonly<{ applied: boolean }>;
+
 export type Subscriber = Readonly<{
   email: string;
   locale: string;
@@ -44,6 +46,7 @@ export interface SubscriberStore {
   getVersioned(id: string): Promise<VersionedValue<Subscriber> | null>;
   compareAndSet(id: string, expectedRevision: string | null, data: Subscriber): Promise<ConditionalWriteResult>;
   delete(id: string): Promise<boolean>;
+  compareAndDelete(id: string, expectedRevision: string): Promise<ConditionalDeleteResult>;
   query(options?: QueryOptions): Promise<PaginatedResult<Readonly<{ id: string; data: Subscriber }>>>;
   count(where?: WhereClause): Promise<number>;
 }

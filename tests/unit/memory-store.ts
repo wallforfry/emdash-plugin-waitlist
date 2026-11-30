@@ -45,9 +45,10 @@ export const memoryStore = (): SubscriberStore & Readonly<{ all: () => readonly 
       .filter((entry) => satisfies(entry.data, options.where ?? {}))
       .map((entry) => ({ entry, key: sortKey(entry, field) }))
       .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0) * (descending ? -1 : 1));
-    const rest = options.cursor === undefined
+    const { cursor } = options;
+    const rest = cursor === undefined
       ? sorted
-      : sorted.filter(({ key }) => (descending ? key < options.cursor! : key > options.cursor!));
+      : sorted.filter(({ key }) => (descending ? key < cursor : key > cursor));
     const limit = options.limit ?? DEFAULT_LIMIT;
     const page = rest.slice(0, limit);
     const hasMore = rest.length > limit;
@@ -82,6 +83,9 @@ export const memoryStore = (): SubscriberStore & Readonly<{ all: () => readonly 
       return row === undefined ? null : { value: row.data, revision: row.revision };
     },
     delete: async (id) => rows.delete(id),
+    compareAndDelete: async (id, expectedRevision) => ({
+      applied: rows.get(id)?.revision === expectedRevision && rows.delete(id),
+    }),
     count: async (where = {}) => all().filter((entry) => satisfies(entry.data, where)).length,
   };
 };
