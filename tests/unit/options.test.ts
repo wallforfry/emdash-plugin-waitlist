@@ -5,7 +5,7 @@ describe("resolveOptions", () => {
   test("fills every default", () =>
     expect(resolveOptions({ siteName: "Acme" })).toEqual({
       siteName: "Acme",
-      locales: ["en", "fr"],
+      locales: ["en"],
       defaultLocale: "en",
       messages: {},
       pendingTtlDays: 7,

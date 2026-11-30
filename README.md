@@ -106,7 +106,7 @@ Options must be plain JSON: no functions.
 | Option | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `siteName` | `string` | required | Shown in the consent text, the e-mail and the pages. Not empty. |
-| `locales` | `("en" \| "fr")[]` | `["en", "fr"]` | Languages served. At least one. |
+| `locales` | `("en" \| "fr")[]` | `["en"]` | Languages served. At least one. |
 | `defaultLocale` | `"en" \| "fr"` | first of `locales` | Must be in `locales`. Used when a form or a link names a language the site does not serve. |
 | `messages` | `{ en?, fr? }` | `{}` | Per-key copy overrides. See [Copy and locales](#copy-and-locales). |
 | `pendingTtlDays` | `number` | `7` | Integer from 1 to 90. How long a confirmation link is valid and a pending sign-up is kept. |

@@ -154,7 +154,7 @@ describe("formModel", () => {
   test("carries the Turnstile widget settings only when enabled", () =>
     expect(
       formModel({
-        options: resolveOptions({ siteName: "Acme", turnstile: { siteKey: "0x4AAA" } }),
+        options: resolveOptions({ siteName: "Acme", locales: ["en", "fr"], turnstile: { siteKey: "0x4AAA" } }),
         url,
         locale: "fr",
       }).turnstile,

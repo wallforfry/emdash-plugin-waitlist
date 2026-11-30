@@ -15,6 +15,7 @@ const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
 const DAY = 86_400_000;
+const BILINGUAL = resolveOptions({ siteName: "Acme", locales: ["en", "fr"] });
 
 const form = (fields: Readonly<Record<string, string>>) =>
   Object.entries(fields).map(([name, value]) => ({ name, value }));
@@ -38,7 +39,7 @@ beforeEach(() => {
 });
 
 const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
-  options: resolveOptions({ siteName: "Acme" }),
+  options: BILINGUAL,
   environment: readEnvironment({ WAITLIST_SECRET: SECRET }),
   store,
   mailer: { send: async (message) => void recorder.mails.push(message) },
@@ -187,7 +188,7 @@ describe("handleSubscribe", () => {
 });
 
 const linkDeps = (overrides: Partial<Parameters<typeof handleConfirm>[0]> = {}) => ({
-  options: resolveOptions({ siteName: "Acme" }),
+  options: BILINGUAL,
   environment: readEnvironment({ WAITLIST_SECRET: SECRET }),
   store,
   now: T0,

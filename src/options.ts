@@ -16,7 +16,7 @@ const messageOverrides = z.partialRecord(z.enum(MESSAGE_KEYS), z.string());
 const optionsSchema = z
   .strictObject({
     siteName: z.string().trim().min(1),
-    locales: z.array(z.enum(LOCALES)).min(1).default(["en", "fr"]),
+    locales: z.array(z.enum(LOCALES)).min(1).default(["en"]),
     defaultLocale: z.enum(LOCALES).optional(),
     messages: z.strictObject({ en: messageOverrides.optional(), fr: messageOverrides.optional() }).default({}),
     pendingTtlDays: z.number().int().min(1).max(90).default(7),
