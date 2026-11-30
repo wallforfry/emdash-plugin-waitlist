@@ -49,7 +49,7 @@ export const en: Messages = {
   "admin.downloadHint": "The download link stays valid for {minutes} minutes. Reload the page to get a new one.",
   "admin.staleCursor": "The list changed since this page was loaded. Showing the first page.",
   "admin.status": "Status",
-  "admin.empty": "No confirmed subscriber yet.",
+  "admin.empty": "No subscriber yet.",
   "admin.email": "Email",
   "admin.locale": "Language",
   "admin.createdAt": "Signed up",
