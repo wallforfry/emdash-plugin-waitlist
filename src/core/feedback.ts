@@ -1,4 +1,5 @@
-export type FieldError = "email" | "consent" | "captcha" | "unavailable";
+export const FIELD_ERRORS = ["email", "consent", "captcha", "unavailable"] as const;
+export type FieldError = (typeof FIELD_ERRORS)[number];
 
 export type FeedbackOutcome = Readonly<{ ok: true } | { ok: false; field: FieldError }>;
 
@@ -16,4 +17,13 @@ export const feedbackLocation = (returnTo: string, outcome: FeedbackOutcome): st
   params.set("waitlist", outcome.ok ? "ok" : "error");
   if (!outcome.ok) params.set("field", outcome.field);
   return `${path}?${params.toString()}${fragment}`;
+};
+
+/** Reads back what `feedbackLocation` wrote; anything else carries no feedback. */
+export const readFeedback = (params: URLSearchParams): FeedbackOutcome | null => {
+  const state = params.get("waitlist");
+  if (state === "ok") return { ok: true };
+  if (state !== "error") return null;
+  const field = FIELD_ERRORS.find((candidate) => candidate === params.get("field"));
+  return field === undefined ? null : { ok: false, field };
 };

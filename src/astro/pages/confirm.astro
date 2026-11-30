@@ -1,0 +1,10 @@
+---
+import { options } from "virtual:emdash-plugin-waitlist/config";
+import LinkPage from "../LinkPage.astro";
+import { linkPageModel, PAGE_HEADERS } from "../page-models.js";
+
+Object.entries(PAGE_HEADERS).forEach(([name, value]) => Astro.response.headers.set(name, value));
+const model = linkPageModel("confirm", Astro.url.searchParams, options);
+---
+
+<LinkPage model={model} />
