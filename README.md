@@ -67,7 +67,7 @@ is.
 | Variable | Needed | Purpose |
 | --- | --- | --- |
 | `WAITLIST_SECRET` | always | At least 32 characters. Derives subscriber ids and signs unsubscribe and export links. |
-| `EMDASH_SITE_URL` | always, unless `siteUrl` is set | Public origin of the site, such as `https://example.com`. |
+| `EMDASH_SITE_URL` | unless `siteUrl` is set or EmDash has a stored Site URL | Public origin of the site, such as `https://example.com`. See [Site URL](#site-url). |
 | `TURNSTILE_SECRET_KEY` | when `turnstile` is on | Secret key of the Cloudflare Turnstile widget. |
 | `EMDASH_TRUSTED_PROXY_HEADERS` | off Cloudflare, with Turnstile | Comma-separated header names EmDash reads the visitor IP from, such as `x-real-ip`. |
 
@@ -92,11 +92,14 @@ sources, in this order:
 
 1. the `siteUrl` option of `emdash()` in `astro.config.mjs`, for example `emdash({ siteUrl: "https://example.com", ... })`;
 2. the `EMDASH_SITE_URL` environment variable, or `SITE_URL` if it is not set;
-3. the Site URL setting stored by EmDash.
+3. the Site URL setting stored by EmDash. The EmDash setup wizard stores one when none is stored yet: the
+   configured URL if there is one, otherwise the origin the wizard was opened on, which EmDash accepts only in
+   development on a loopback host and on Cloudflare Workers. Elsewhere, setup refuses to run without one of
+   the first two.
 
 The first two take an origin only (no path) with the `http` or `https` scheme. For the stored setting, EmDash
-accepts `https`, and `http` on loopback hosts only. Set one of them: the sample above sets none, so export
-`EMDASH_SITE_URL=https://example.com` where the server runs.
+accepts `https`, and `http` on loopback hosts only. The sample above sets neither of the first two: it relies
+on the stored setting, so in production export `EMDASH_SITE_URL=https://example.com` where the server runs.
 
 ## Options
 
