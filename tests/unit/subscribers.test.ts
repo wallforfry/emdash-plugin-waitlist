@@ -294,6 +294,34 @@ describe("purgePending", () => {
     expect(store.all()).toHaveLength(1);
   });
 
+  test("a confirmation landing between the listing and the re-read survives the purge", async () => {
+    const { confirmToken } = await mailed("a@b.test");
+    const racing: SubscriberStore = {
+      ...store,
+      query: async (options) => {
+        const page = await store.query(options);
+        await confirm(store, POLICY, at(6 * DAY), confirmToken);
+        return page;
+      },
+    };
+    expect(await purgePending(racing, POLICY, at(8 * DAY))).toBe(0);
+    expect(store.all()[0]?.data.status).toBe("confirmed");
+  });
+
+  test("a re-subscribe landing between the listing and the re-read survives the purge", async () => {
+    await mailed("a@b.test");
+    const racing: SubscriberStore = {
+      ...store,
+      query: async (options) => {
+        const page = await store.query(options);
+        await subscribe(store, POLICY, at(8 * DAY), input("a@b.test"));
+        return page;
+      },
+    };
+    expect(await purgePending(racing, POLICY, at(8 * DAY))).toBe(0);
+    expect(store.all().map((e) => e.data.createdAt)).toEqual([at(8 * DAY).now.toISOString()]);
+  });
+
   test("concurrent purges end with nothing left and no error", async () => {
     await mailed("a@b.test");
     await mailed("b@b.test");
