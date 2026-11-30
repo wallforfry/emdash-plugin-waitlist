@@ -1,8 +1,24 @@
 {
   "name": "emdash-plugin-waitlist",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Double opt-in waiting list for EmDash and Astro",
+  "keywords": [
+    "emdash",
+    "emdash-plugin",
+    "astro",
+    "astro-integration",
+    "withastro",
+    "waitlist",
+    "double-opt-in",
+    "newsletter",
+    "turnstile"
+  ],
   "license": "MIT",
+  "author": "Wallerand Delevacq",
+  "homepage": "https://github.com/wallforfry/emdash-plugin-waitlist#readme",
+  "bugs": {
+    "url": "https://github.com/wallforfry/emdash-plugin-waitlist/issues"
+  },
   "type": "module",
   "repository": {
     "type": "git",
@@ -24,7 +40,8 @@
     "./pages/*.astro": "./dist/astro/pages/*.astro"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node scripts/copy-astro.mjs",
