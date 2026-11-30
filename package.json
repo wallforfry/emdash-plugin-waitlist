@@ -31,7 +31,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit tests/integration",
-    "test:e2e": "pnpm install --frozen-lockfile --offline && playwright test"
+    "pretest:e2e": "pnpm install --frozen-lockfile --offline",
+    "test:e2e": "NODE_OPTIONS=--disable-warning=ExperimentalWarning playwright test"
   },
   "peerDependencies": {
     "astro": "^7.3.0",

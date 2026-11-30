@@ -1,6 +1,9 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { ROUTE_PREFIX } from "../../src/core/links.js";
 import { TURNSTILE_SCRIPT_URL } from "../../src/astro/form-model.js";
+import { ROUTE_PREFIX } from "../../src/core/links.js";
+import { SUBSCRIBE_FIELDS } from "../../src/core/subscribe-form.js";
+import { formatMessage, resolveMessages, type MessageKey } from "../../src/messages/index.js";
+import { TURNSTILE_ACCEPTED_TOKEN } from "./fixture-env.js";
 
 export const ROUTES = {
   subscribe: `${ROUTE_PREFIX}/subscribe`,
@@ -13,6 +16,18 @@ export const ROUTES = {
 } as const;
 
 export const ADMIN_PAGE = "/_emdash/admin/plugins/waitlist/";
+
+export type Locale = "en" | "fr";
+
+/** `siteName` in `fixtures/site/astro.config.mjs`. */
+export const SITE_NAME = "Fixture";
+export const HOME: Readonly<Record<Locale, string>> = { en: "/", fr: "/fr/" };
+
+/** The bundled copy of `locale`, as the fixture renders it. */
+export const copy = (locale: Locale) => {
+  const messages = resolveMessages(locale, {});
+  return (key: MessageKey): string => formatMessage(messages[key], { siteName: SITE_NAME });
+};
 
 /** EmDash refuses a state-changing API call from a script without this header. */
 export const EMDASH_REQUEST = { "x-emdash-request": "1" } as const;
@@ -85,3 +100,30 @@ export const stubTurnstile = (page: Page, token: string) =>
       }`,
     }),
   );
+
+/** Same-origin form posts, as a browser sends them, without following the redirect. */
+export const postForm = (
+  request: APIRequestContext,
+  baseURL: string | undefined,
+  path: string,
+  form: Readonly<Record<string, string>>,
+) => request.post(path, { form: { ...form }, maxRedirects: 0, headers: { origin: baseURL ?? "" } });
+
+export const subscribeForm = (email: string, locale: Locale): Readonly<Record<string, string>> => ({
+  [SUBSCRIBE_FIELDS.email]: email,
+  [SUBSCRIBE_FIELDS.consent]: "on",
+  [SUBSCRIBE_FIELDS.locale]: locale,
+  [SUBSCRIBE_FIELDS.returnTo]: `${HOME[locale]}#waitlist`,
+  [SUBSCRIBE_FIELDS.turnstile]: TURNSTILE_ACCEPTED_TOKEN,
+});
+
+export const tokenOf = (link: string): string => new URL(link).searchParams.get("t") ?? "";
+
+/** Subscribes and confirms through the plugin routes, leaving the browser free. */
+export const subscribeAndConfirm = async (request: APIRequestContext, baseURL: string | undefined, email: string) => {
+  expect((await postForm(request, baseURL, ROUTES.subscribe, subscribeForm(email, "en"))).status()).toBe(303);
+  const links = await linksOfOnlyMail(request, email);
+  const confirmed = await postForm(request, baseURL, ROUTES.confirm, { token: tokenOf(links.confirm), locale: "en" });
+  expect(confirmed.headers()["location"]).toBe("/waitlist/done?r=confirmed&l=en");
+  return links;
+};

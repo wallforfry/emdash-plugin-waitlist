@@ -1,10 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { TURNSTILE_SCRIPT_URL } from "../../src/astro/form-model.js";
-import { formatMessage, resolveMessages, type MessageKey } from "../../src/messages/index.js";
-import { address, csvRow, exportedCsv, linksOfOnlyMail } from "./helpers.js";
+import { address, copy, csvRow, exportedCsv, linksOfOnlyMail } from "./helpers.js";
 
-const messages = resolveMessages("en", {});
-const text = (key: MessageKey): string => formatMessage(messages[key], { siteName: "Fixture" });
+const text = copy("en");
 
 test("signs up and confirms without JavaScript when Turnstile is off", async ({ page, request }) => {
   const email = address("no-js");
