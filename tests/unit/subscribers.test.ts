@@ -6,6 +6,7 @@ import {
   deleteSubscriber,
   importConfirmed,
   listConfirmed,
+  listSubscribers,
   purgePending,
   subscribe,
   unsubscribe,
@@ -352,6 +353,28 @@ describe("counts and listing", () => {
     expect(first.cursor).toBeDefined();
     const second = await listConfirmed(store, first.cursor);
     expect(second.items.map((e) => e.data.email)).toEqual(["u25", "u26", "u27", "u28", "u29"].map((n) => `${n}@b.test`));
+    expect(second.cursor).toBeUndefined();
+  });
+
+  test("listSubscribers lists every status, newest first, 25 per page with a cursor", async () => {
+    await importConfirmed(
+      store,
+      POLICY,
+      Array.from({ length: 29 }, (_, i) => ({
+        email: `u${String(i).padStart(2, "0")}@b.test`,
+        locale: "en",
+        createdAt: new Date(T0.getTime() - (i + 1) * 1000).toISOString(),
+        confirmedAt: T0.toISOString(),
+      })),
+    );
+    await mailed("pending@b.test");
+    const first = await listSubscribers(store);
+    expect(first.items).toHaveLength(25);
+    expect(first.items[0]?.data).toMatchObject({ email: "pending@b.test", status: "pending" });
+    expect(first.items[1]?.data.email).toBe("u00@b.test");
+    expect(first.cursor).toBeDefined();
+    const second = await listSubscribers(store, first.cursor);
+    expect(second.items.map((e) => e.data.email)).toEqual(["u24", "u25", "u26", "u27", "u28"].map((n) => `${n}@b.test`));
     expect(second.cursor).toBeUndefined();
   });
 

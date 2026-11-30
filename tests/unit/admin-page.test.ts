@@ -9,6 +9,13 @@ import { readInteraction } from "../../src/plugin/admin-page.js";
 import { policyOf } from "../../src/plugin/policy.js";
 import { memoryStore } from "./memory-store.js";
 
+class InvalidCursorError extends Error {
+  constructor(cursor: string) {
+    super(`Invalid pagination cursor: ${cursor}`);
+    this.name = "InvalidCursorError";
+  }
+}
+
 const SECRET = "s".repeat(32);
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
@@ -112,17 +119,54 @@ describe("handleAdmin", () => {
     expect(toastOf(response)).toBeUndefined();
   });
 
-  test("the table lists confirmed subscribers 25 at a time and pages with the cursor", async () => {
+  test("the table lists every subscriber newest first, 25 at a time, and pages with the cursor", async () => {
     await seed(30, 1);
     const first = tableOf(await handleAdmin(deps(), { type: "page_load", page: "/" }));
     expect(first.rows).toHaveLength(25);
-    expect(first.rows[0]).toMatchObject({ email: "c000@x.test", locale: "en" });
+    expect(first.rows[0]).toMatchObject({ email: "c029@x.test", locale: "en", status: MESSAGES["admin.confirmed"] });
     expect(typeof first.nextCursor).toBe("string");
     const second = tableOf(
       await handleAdmin(deps(), { type: "block_action", action_id: first.pageAction, value: { cursor: first.nextCursor } }),
     );
-    expect(second.rows.map((row) => row.email)).toEqual(["c025@x.test", "c026@x.test", "c027@x.test", "c028@x.test", "c029@x.test"]);
+    expect(second.rows.map((row) => row.email).sort()).toEqual(
+      ["c000", "c001", "c002", "c003", "c004", "p0"].map((name) => `${name}@x.test`),
+    );
+    expect(second.rows.find((row) => row.email === "p0@x.test")).toMatchObject({
+      status: MESSAGES["admin.pending"],
+      confirmedAt: null,
+    });
     expect(second.nextCursor).toBeUndefined();
+  });
+
+  test("a cursor the storage refuses renders the first page with a notice", async () => {
+    await seed(2, 0);
+    const refusing = {
+      ...store,
+      query: async (options?: Parameters<typeof store.query>[0]) => {
+        if (options?.cursor !== undefined) throw new InvalidCursorError(options.cursor);
+        return store.query(options);
+      },
+    };
+    const response = await handleAdmin(
+      { ...deps(), store: refusing },
+      { type: "block_action", action_id: "page", value: { cursor: "stale" } },
+    );
+    expect(tableOf(response).rows).toHaveLength(2);
+    expect(toastOf(response)).toEqual({ type: "info", message: MESSAGES["admin.staleCursor"] });
+  });
+
+  test("any other storage failure on paging still surfaces", async () => {
+    const failing = { ...store, query: async () => Promise.reject(new Error("db down")) };
+    await expect(
+      handleAdmin({ ...deps(), store: failing }, { type: "block_action", action_id: "page", value: { cursor: "x" } }),
+    ).rejects.toThrow("db down");
+  });
+
+  test("the download hint states the link lifetime from the constant", async () => {
+    expect(MESSAGES["admin.downloadHint"]).toContain("{minutes}");
+    expect(blockOf(await handleAdmin(deps(), { type: "page_load", page: "/" }), "context")["text"]).toBe(
+      formatMessage(MESSAGES["admin.downloadHint"], { minutes: 5 }),
+    );
   });
 
   test("each row carries a delete button with a confirmation", async () => {
@@ -195,8 +239,10 @@ describe("handleAdmin", () => {
     expect(toastOf(response)).toBeUndefined();
   });
 
-  test("a subscribed address reaches the admin list once confirmed only", async () => {
+  test("a pending sign-up is listed, so it can be erased", async () => {
     await subscribe(store, POLICY, { now: T0 }, { email: "new@x.test", locale: "en" });
-    expect(tableOf(await handleAdmin(deps(), { type: "page_load", page: "/" })).rows).toEqual([]);
+    expect(tableOf(await handleAdmin(deps(), { type: "page_load", page: "/" })).rows).toMatchObject([
+      { email: "new@x.test", status: MESSAGES["admin.pending"], actions: { action_id: "delete" } },
+    ]);
   });
 });

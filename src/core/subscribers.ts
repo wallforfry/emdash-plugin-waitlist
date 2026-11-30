@@ -154,4 +154,17 @@ export const listConfirmed = async (
   return { items: page.items, ...(page.hasMore && page.cursor !== undefined ? { cursor: page.cursor } : {}) };
 };
 
+/** Every subscriber, newest sign-up first, so that any of them can be erased from the admin page. */
+export const listSubscribers = async (
+  store: SubscriberStore,
+  cursor?: string,
+): Promise<Readonly<{ items: readonly Readonly<{ id: string; data: Subscriber }>[]; cursor?: string }>> => {
+  const page = await store.query({
+    orderBy: { createdAt: "desc" },
+    limit: LIST_PAGE_SIZE,
+    ...(cursor === undefined ? {} : { cursor }),
+  });
+  return { items: page.items, ...(page.hasMore && page.cursor !== undefined ? { cursor: page.cursor } : {}) };
+};
+
 export const deleteSubscriber = (store: SubscriberStore, id: string): Promise<boolean> => store.delete(id);

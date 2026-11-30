@@ -17,6 +17,7 @@ export type AdminView = Readonly<{
   counts: Readonly<{ confirmed: number; pending: number }>;
   page: Readonly<{ items: readonly Readonly<{ id: string; data: Subscriber }>[]; cursor?: string }>;
   downloadUrl: string;
+  downloadTtlMinutes: number;
   pendingTtlDays: number;
   toast?: Toast;
 }>;
@@ -66,6 +67,7 @@ const subscribersTable = ({ messages, page }: AdminView) => ({
   empty_text: messages["admin.empty"],
   columns: [
     { key: "email", label: messages["admin.email"] },
+    { key: "status", label: messages["admin.status"], format: "badge" },
     { key: "locale", label: messages["admin.locale"] },
     { key: "createdAt", label: messages["admin.createdAt"], format: "relative_time" },
     { key: "confirmedAt", label: messages["admin.confirmedAt"], format: "relative_time" },
@@ -73,6 +75,7 @@ const subscribersTable = ({ messages, page }: AdminView) => ({
   ],
   rows: page.items.map(({ id, data }) => ({
     email: data.email,
+    status: messages[data.status === "confirmed" ? "admin.confirmed" : "admin.pending"],
     locale: data.locale,
     createdAt: data.createdAt,
     confirmedAt: data.confirmedAt,
@@ -119,7 +122,7 @@ export const renderAdminPage = (view: AdminView) => ({
     },
     subscribersTable(view),
     listActions(view),
-    { type: "context", text: view.messages["admin.downloadHint"] },
+    { type: "context", text: formatMessage(view.messages["admin.downloadHint"], { minutes: view.downloadTtlMinutes }) },
   ],
   ...(view.toast === undefined ? {} : { toast: view.toast }),
 });
