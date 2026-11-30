@@ -53,6 +53,10 @@ describe("verifyTurnstile", () => {
     expect(signals[0]).toBeInstanceOf(AbortSignal);
   });
 
+  test("refuses when the request times out", async () =>
+    expect(
+      await verify(fakeFetch(() => Promise.reject(new DOMException("timed out", "TimeoutError")))),
+    ).toBe(false));
   test("refuses when Cloudflare refuses", async () =>
     expect(await verify(fakeFetch(json({ success: false })))).toBe(false));
   test("refuses a non-2xx response", async () =>
@@ -78,6 +82,9 @@ describe("turnstileVerifyUrl", () => {
     ["https://challenges.cloudflare.com.evil.test/"],
     ["http://127.0.0.1.evil.test/"],
     ["ftp://127.0.0.1/"],
+    ["http://localhost@evil.test/"],
+    ["http://[::2]/"],
+    ["http://[::ffff:127.0.0.1]/"],
     ["not a url"],
     [""],
   ])("ignores the override %j", (url) =>

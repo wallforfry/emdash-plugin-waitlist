@@ -8,6 +8,9 @@
     "type": "git",
     "url": "git+https://github.com/wallforfry/emdash-plugin-waitlist.git"
   },
+  "engines": {
+    "node": ">=22"
+  },
   "files": [
     "dist"
   ],

@@ -34,7 +34,7 @@ export const buildConfirmationEmail = (input: ConfirmationEmailInput): Confirmat
   };
   return {
     to: input.to,
-    subject: formatMessage(input.messages["email.subject"], values),
+    subject: formatMessage(input.messages["email.subject"], values).replace(/[\r\n]+/g, " "),
     text: formatMessage(input.messages["email.body"], values),
     ...(input.replyTo === undefined ? {} : { replyTo: input.replyTo }),
   };

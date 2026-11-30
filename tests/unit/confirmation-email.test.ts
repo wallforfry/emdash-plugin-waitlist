@@ -42,6 +42,12 @@ describe("buildConfirmationEmail", () => {
     expect(slashed.text).not.toContain("test//waitlist");
   });
 
+  test("keeps the subject on one line whatever the site name holds", () => {
+    const injected = buildConfirmationEmail({ ...base, siteName: "A\r\nBcc: x@y.test" });
+    expect(injected.subject).not.toMatch(/[\r\n]/);
+    expect(injected.subject).toContain("A Bcc: x@y.test");
+  });
+
   test("includes replyTo only when given", () => {
     expect("replyTo" in email).toBe(false);
     expect(buildConfirmationEmail({ ...base, replyTo: "hi@example.test" }).replyTo).toBe("hi@example.test");
