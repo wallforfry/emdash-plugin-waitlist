@@ -1,0 +1,66 @@
+import { normalizeEmail } from "./email-address.js";
+import type { FieldError } from "./feedback.js";
+
+export type FormEntry = Readonly<{ name: string; value: string }>;
+
+export type SubscribeRequest = Readonly<{
+  email: string;
+  locale: string;
+  returnTo: string;
+  turnstileToken: string | null;
+}>;
+
+export type SubscribeFormConfig = Readonly<{
+  locales: readonly string[];
+  defaultLocale: string;
+  turnstile: boolean;
+}>;
+
+export type SubscribeFormResult = Readonly<
+  | { ok: true; request: SubscribeRequest }
+  | { ok: false; field: FieldError; returnTo: string; locale: string }
+  | { ok: false; field: "bot" }
+>;
+
+const HONEYPOT_FIELD = "website";
+const TURNSTILE_FIELD = "cf-turnstile-response";
+const BACKSLASH = 0x5c;
+const DELETE = 0x7f;
+const FIRST_PRINTABLE = 0x20;
+
+const isUnsafeChar = (char: string): boolean => {
+  const code = char.charCodeAt(0);
+  return code < FIRST_PRINTABLE || code === DELETE || code === BACKSLASH;
+};
+
+/** Same-origin absolute path only; anything else collapses to the site root. */
+export const safeReturnPath = (raw: string | undefined): string => {
+  if (raw === undefined || !raw.startsWith("/") || raw.startsWith("//")) return "/";
+  return [...raw].some(isUnsafeChar) ? "/" : raw;
+};
+
+const firstValue = (entries: readonly FormEntry[], name: string): string =>
+  entries.find((entry) => entry.name === name)?.value ?? "";
+
+export const parseSubscribeForm = (
+  entries: readonly FormEntry[],
+  config: SubscribeFormConfig,
+): SubscribeFormResult => {
+  if (firstValue(entries, HONEYPOT_FIELD) !== "") return { ok: false, field: "bot" };
+
+  const requestedLocale = firstValue(entries, "locale");
+  const locale = config.locales.includes(requestedLocale) ? requestedLocale : config.defaultLocale;
+  const returnTo = safeReturnPath(firstValue(entries, "returnTo"));
+  const fail = (field: FieldError): SubscribeFormResult => ({ ok: false, field, returnTo, locale });
+
+  const email = normalizeEmail(firstValue(entries, "email"));
+  if (email === null) return fail("email");
+  if (firstValue(entries, "consent") !== "on") return fail("consent");
+  const token = firstValue(entries, TURNSTILE_FIELD);
+  if (config.turnstile && token === "") return fail("captcha");
+
+  return {
+    ok: true,
+    request: { email, locale, returnTo, turnstileToken: token === "" ? null : token },
+  };
+};
