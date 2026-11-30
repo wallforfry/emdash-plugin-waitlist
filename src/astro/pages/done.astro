@@ -1,0 +1,13 @@
+---
+import { options } from "virtual:emdash-plugin-waitlist/config";
+import { donePageModel, PAGE_HEADERS } from "../page-models.js";
+import Shell from "../Shell.astro";
+
+Object.entries(PAGE_HEADERS).forEach(([name, value]) => Astro.response.headers.set(name, value));
+const model = donePageModel(Astro.url.searchParams, options);
+---
+
+<Shell lang={model.lang} title={model.title} stylesheet={model.stylesheet}>
+  <p class="waitlist-message" role="status">{model.message}</p>
+  <a class="waitlist-button" href={model.back.href}>{model.back.label}</a>
+</Shell>

@@ -1,0 +1,110 @@
+---
+import { options } from "virtual:emdash-plugin-waitlist/config";
+import { FORM_ANCHOR, formModel } from "./form-model.js";
+
+type Props = { locale?: string; returnTo?: string; class?: string };
+
+const { locale, returnTo, class: className } = Astro.props;
+const model = formModel({
+  options,
+  url: Astro.url,
+  ...(locale === undefined ? {} : { locale }),
+  ...(returnTo === undefined ? {} : { returnTo }),
+});
+const { feedback, turnstile } = model;
+const invalidField = feedback !== null && !feedback.ok ? feedback.field : null;
+---
+
+<div id={FORM_ANCHOR} class:list={["waitlist", className]} lang={model.lang}>
+  {
+    feedback?.ok ? (
+      <p class="waitlist-success" role="status">
+        {feedback.text}
+      </p>
+    ) : (
+      <form
+        class="waitlist-form"
+        method="post"
+        action={model.action}
+        data-waitlist-turnstile={turnstile === null ? undefined : ""}
+      >
+        {feedback !== null && (
+          <p class="waitlist-error" role="alert">
+            {feedback.text}
+          </p>
+        )}
+        <label class="waitlist-field">
+          <span class="waitlist-label">{model.labels.email}</span>
+          <input
+            class="waitlist-email"
+            type="email"
+            name={model.fields.email}
+            required
+            maxlength={model.maxEmailLength}
+            placeholder={model.labels.placeholder}
+            autocomplete="email"
+            aria-invalid={invalidField === "email" ? "true" : undefined}
+          />
+        </label>
+        <label class="waitlist-consent">
+          <input
+            type="checkbox"
+            name={model.fields.consent}
+            required
+            aria-invalid={invalidField === "consent" ? "true" : undefined}
+          />
+          <span>{model.labels.consent}</span>
+        </label>
+        <input type="hidden" name={model.fields.locale} value={model.lang} />
+        <input type="hidden" name={model.fields.returnTo} value={model.returnTo} />
+        <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
+          <label>
+            Leave empty
+            <input type="text" name={model.fields.honeypot} tabindex="-1" autocomplete="off" />
+          </label>
+        </div>
+        {turnstile !== null && (
+          <div
+            class="cf-turnstile waitlist-captcha"
+            data-sitekey={turnstile.siteKey}
+            data-language={turnstile.language}
+            data-callback={turnstile.callbacks.passed}
+            data-expired-callback={turnstile.callbacks.pending}
+            data-error-callback={turnstile.callbacks.failed}
+          />
+        )}
+        <button class="waitlist-submit" type="submit">
+          {model.labels.submit}
+        </button>
+      </form>
+    )
+  }
+</div>
+{
+  turnstile !== null && !feedback?.ok && (
+    <>
+      <script is:inline define:vars={{ callbacks: turnstile.callbacks, fallbackMs: turnstile.fallbackMs }}>
+        const setEnabled = (enabled) => () =>
+          document.querySelectorAll("[data-waitlist-turnstile] [type=submit]").forEach((button) => {
+            button.disabled = !enabled;
+          });
+        const fallback = setTimeout(setEnabled(true), fallbackMs);
+        const settle = (enabled) => () => {
+          clearTimeout(fallback);
+          setEnabled(enabled)();
+        };
+        window[callbacks.passed] = settle(true);
+        window[callbacks.failed] = settle(true);
+        window[callbacks.pending] = setEnabled(false);
+        window[callbacks.pending]();
+      </script>
+      <script
+        is:inline
+        src={turnstile.scriptUrl}
+        async
+        defer
+        onerror={`window.${turnstile.callbacks.failed}()`}
+      ></script>
+    </>
+  )
+}

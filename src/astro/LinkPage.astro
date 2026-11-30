@@ -1,0 +1,17 @@
+---
+import type { LinkPageModel } from "./page-models.js";
+import Shell from "./Shell.astro";
+
+type Props = { model: LinkPageModel };
+
+const { model } = Astro.props;
+---
+
+<Shell lang={model.lang} title={model.title} stylesheet={model.stylesheet}>
+  <h1>{model.heading}</h1>
+  <p class="waitlist-lead">{model.lead}</p>
+  <form method="post" action={model.action}>
+    {model.fields.map((field) => <input type="hidden" name={field.name} value={field.value} />)}
+    <button class="waitlist-button" type="submit">{model.button}</button>
+  </form>
+</Shell>

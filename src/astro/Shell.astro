@@ -1,0 +1,87 @@
+---
+type Props = { lang: string; title: string; stylesheet: string | null };
+
+const { lang, title, stylesheet } = Astro.props;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="same-origin" />
+    <title>{title}</title>
+    <style is:inline>
+      :where(:root) {
+        color-scheme: light dark;
+        --waitlist-bg: #ffffff;
+        --waitlist-fg: #1c1c1c;
+        --waitlist-muted: #5a5a5a;
+        --waitlist-accent: #1c1c1c;
+        --waitlist-accent-fg: #ffffff;
+        --waitlist-radius: 8px;
+        --waitlist-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      @media (prefers-color-scheme: dark) {
+        :where(:root) {
+          --waitlist-bg: #141414;
+          --waitlist-fg: #ececec;
+          --waitlist-muted: #a6a6a6;
+          --waitlist-accent: #ececec;
+          --waitlist-accent-fg: #141414;
+        }
+      }
+      :where(body) {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: var(--waitlist-bg);
+        color: var(--waitlist-fg);
+        font-family: var(--waitlist-font);
+        line-height: 1.5;
+      }
+      :where(.waitlist-page) {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 32rem;
+        padding: 2rem 1.25rem;
+      }
+      :where(.waitlist-page h1) {
+        margin: 0 0 0.75rem;
+        font-size: 1.5rem;
+        line-height: 1.25;
+      }
+      :where(.waitlist-lead) {
+        margin: 0 0 1.5rem;
+        color: var(--waitlist-muted);
+      }
+      :where(.waitlist-message) {
+        margin: 0 0 1.5rem;
+      }
+      :where(.waitlist-button) {
+        display: inline-block;
+        padding: 0.75rem 1.25rem;
+        border: 0;
+        border-radius: var(--waitlist-radius);
+        background: var(--waitlist-accent);
+        color: var(--waitlist-accent-fg);
+        font: inherit;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      :where(.waitlist-button:focus-visible) {
+        outline: 2px solid var(--waitlist-accent);
+        outline-offset: 2px;
+      }
+    </style>
+    {stylesheet !== null && <link rel="stylesheet" href={stylesheet} />}
+  </head>
+  <body>
+    <main class="waitlist-page">
+      <slot />
+    </main>
+  </body>
+</html>

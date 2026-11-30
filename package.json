@@ -1,0 +1,77 @@
+{
+  "name": "emdash-plugin-waitlist",
+  "version": "0.1.0",
+  "description": "Double opt-in waiting list for EmDash and Astro",
+  "keywords": [
+    "emdash",
+    "emdash-plugin",
+    "astro",
+    "astro-integration",
+    "withastro",
+    "waitlist",
+    "double-opt-in",
+    "newsletter",
+    "turnstile"
+  ],
+  "license": "MIT",
+  "author": "Wallerand Delevacq",
+  "homepage": "https://github.com/wallforfry/emdash-plugin-waitlist#readme",
+  "bugs": {
+    "url": "https://github.com/wallforfry/emdash-plugin-waitlist/issues"
+  },
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wallforfry/emdash-plugin-waitlist.git"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./plugin": {
+      "types": "./dist/plugin/index.d.ts",
+      "default": "./dist/plugin/index.js"
+    },
+    "./WaitlistForm.astro": "./dist/astro/WaitlistForm.astro",
+    "./pages/*.astro": "./dist/astro/pages/*.astro"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.build.json && node scripts/copy-astro.mjs",
+    "prepack": "pnpm build",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit tests/integration",
+    "pretest:e2e": "pnpm install --frozen-lockfile --offline",
+    "test:e2e": "NODE_OPTIONS=--disable-warning=ExperimentalWarning playwright test"
+  },
+  "peerDependencies": {
+    "astro": "^7.3.0",
+    "emdash": "~1.6.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@emdash-cms/blocks": "1.6.0",
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.7",
+    "astro": "^7.4.13",
+    "emdash": "1.6.0",
+    "eslint": "^9.39.5",
+    "kysely": "0.29.9",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^3.2.7",
+    "zod": "^4.6.0"
+  },
+  "packageManager": "pnpm@10.33.3"
+}

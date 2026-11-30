@@ -9,3 +9,6 @@ playwright-report/
 .env
 .env.*
 !.env.example
+fixtures/site/data/
+fixtures/site/uploads/
+fixtures/site/emdash-env.d.ts
