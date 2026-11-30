@@ -59,6 +59,11 @@ describe("subscribe", () => {
     expect(JSON.stringify(store.all())).not.toContain(result.confirmToken);
   });
 
+  test("the mail result carries the revision it wrote", async () => {
+    const result = await mailed("a@b.test");
+    expect(result.revision).toBe((await store.getVersioned(result.id))?.revision);
+  });
+
   test("the unsubscribe link of the mail is derived from the id", async () => {
     const { id } = await mailed("a@b.test");
     expect(await unsubscribe(store, POLICY, unsubscribeToken(SECRET, id))).toBe("unsubscribed");

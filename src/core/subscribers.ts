@@ -7,7 +7,10 @@ export type { Subscriber, SubscriberStore } from "./store.js";
 export type Clock = Readonly<{ now: Date }>;
 export type Policy = Readonly<{ secret: string; pendingTtlMs: number; cooldownMs: number }>;
 
-export type SubscribeResult = Readonly<{ kind: "mail"; id: string; confirmToken: string }> | Readonly<{ kind: "silent" }>;
+/** `revision` is the one written, so that a sign-up whose mail failed can be withdrawn without a race. */
+export type SubscribeResult =
+  | Readonly<{ kind: "mail"; id: string; confirmToken: string; revision: string }>
+  | Readonly<{ kind: "silent" }>;
 export type ImportRow = Readonly<{ email: string; locale: string; createdAt: string; confirmedAt: string }>;
 
 const SILENT: SubscribeResult = { kind: "silent" };
@@ -26,7 +29,6 @@ export const subscribe = async (
   if (email === null) throw new TypeError("subscribe expects a valid e-mail address");
   const id = subscriberId(policy.secret, email);
   const { token, hash } = newConfirmToken();
-  const mail: SubscribeResult = { kind: "mail", id, confirmToken: token };
   const fresh: Subscriber = {
     email,
     locale: input.locale,
@@ -41,7 +43,7 @@ export const subscribe = async (
     if (existing?.value.status === "confirmed") return SILENT;
     if (existing !== null && ageMs(clock, existing.value.createdAt) < policy.cooldownMs) return SILENT;
     const written = await store.compareAndSet(id, existing?.revision ?? null, fresh);
-    if (written.applied) return mail;
+    if (written.applied) return { kind: "mail", id, confirmToken: token, revision: written.revision };
     return retriesLeft > 0 ? apply(retriesLeft - 1) : SILENT;
   };
   return apply(1);

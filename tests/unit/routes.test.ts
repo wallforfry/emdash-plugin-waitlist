@@ -166,7 +166,7 @@ describe("handleSubscribe", () => {
     expectNothingHappened();
   });
 
-  test("a mail failure answers unavailable, logs, and keeps the pending subscriber", async () => {
+  test("a mail failure answers unavailable, logs, and removes the pending subscriber", async () => {
     const failing = deps({
       mailer: { send: async () => Promise.reject(new Error("550 <ada@example.test> rejected")) },
     });
@@ -174,7 +174,40 @@ describe("handleSubscribe", () => {
     expect(recorder.errors).toHaveLength(1);
     expect(recorder.errors[0]).toContain("mail");
     expect(recorder.errors[0]).not.toMatch(/@|550/);
+    expect(store.all()).toEqual([]);
+  });
+
+  test("a retry inside the cooldown after a mail failure sends the mail", async () => {
+    const failing = deps({ mailer: { send: async () => Promise.reject(new Error("timeout")) } });
+    await handleSubscribe(failing, signUp());
+    expect(await handleSubscribe(deps({ now: new Date(T0.getTime() + MINUTE) }), signUp())).toBe("/?waitlist=ok");
+    expect(recorder.mails).toHaveLength(1);
+  });
+
+  test("a mail failure keeps a document rewritten in the meantime", async () => {
+    const rewriting = deps({
+      mailer: {
+        send: async () => {
+          await handleSubscribe(deps({ now: new Date(T0.getTime() + 11 * MINUTE) }), signUp());
+          throw new Error("timeout");
+        },
+      },
+    });
+    await handleSubscribe(rewriting, signUp());
+    expect(recorder.mails).toHaveLength(1);
     expect(store.all().map((entry) => entry.data.status)).toEqual(["pending"]);
+  });
+
+  test("a failed clean-up after a mail failure is logged and still answers unavailable", async () => {
+    const failing = deps({
+      store: { ...store, compareAndDelete: async () => Promise.reject(new Error("locked")) },
+      mailer: { send: async () => Promise.reject(new Error("timeout")) },
+    });
+    expect(await handleSubscribe(failing, signUp())).toBe("/?waitlist=error&field=unavailable");
+    expect(recorder.errors).toEqual([
+      "Waitlist sign-up failed while sending the confirmation mail (Error)",
+      "Waitlist sign-up failed while removing the unconfirmable subscriber (Error)",
+    ]);
   });
 
   test("a storage failure answers unavailable and logs", async () => {

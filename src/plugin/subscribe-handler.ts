@@ -73,16 +73,16 @@ const failure = (phase: string, error: unknown): string =>
   `Waitlist sign-up failed while ${phase} (${error instanceof Error ? error.name : typeof error})`;
 
 /**
- * Writes, then mails; returns the line to log on failure, or null. A failed mail leaves the pending
- * document, so the cooldown applies to the retry.
+ * Writes, then mails; returns the lines to log on failure, none on success. A failed mail withdraws
+ * the pending document it wrote, so that a retry inside the cooldown mails again.
  */
-const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeRequest): Promise<string | null> => {
-  const { options } = deps;
-  const stored = await subscribe(deps.store, policyOf(options, ready.secret), { now: deps.now }, request).catch(
+const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeRequest): Promise<readonly string[]> => {
+  const { options, store } = deps;
+  const stored = await subscribe(store, policyOf(options, ready.secret), { now: deps.now }, request).catch(
     (error: unknown) => failure("storing the subscriber", error),
   );
-  if (typeof stored === "string") return stored;
-  if (stored.kind === "silent") return null;
+  if (typeof stored === "string") return [stored];
+  if (stored.kind === "silent") return [];
   const mail = buildConfirmationEmail({
     to: request.email,
     siteUrl: deps.siteUrl,
@@ -95,10 +95,16 @@ const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeReq
     days: options.pendingTtlDays,
     ...(options.replyTo === undefined ? {} : { replyTo: options.replyTo }),
   });
-  return ready.mailer.send(mail).then(
+  const unsent = await ready.mailer.send(mail).then(
     () => null,
     (error: unknown) => failure("sending the confirmation mail", error),
   );
+  if (unsent === null) return [];
+  const withdrawal = await store.compareAndDelete(stored.id, stored.revision).then(
+    () => [],
+    (error: unknown) => [failure("removing the unconfirmable subscriber", error)],
+  );
+  return [unsent, ...withdrawal];
 };
 
 /** Answers the sign-up form with the location of its 303 redirect. */
@@ -121,8 +127,8 @@ export const handleSubscribe = async (deps: SubscribeDeps, entries: readonly For
   if (!parsed.ok) return fail(parsed.field);
   if (!(await passesTurnstile(deps, ready, parsed.request))) return fail("captcha");
 
-  const failed = await register(deps, ready, parsed.request);
-  if (failed === null) return feedbackLocation(returnTo, { ok: true });
-  deps.log.error(failed);
+  const failures = await register(deps, ready, parsed.request);
+  if (failures.length === 0) return feedbackLocation(returnTo, { ok: true });
+  failures.forEach((line) => deps.log.error(line));
   return fail("unavailable");
 };
