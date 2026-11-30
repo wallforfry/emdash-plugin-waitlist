@@ -1,0 +1,121 @@
+import { buildConfirmationEmail, type ConfirmationEmail } from "../core/confirmation-email.js";
+import { feedbackLocation, type FieldError } from "../core/feedback.js";
+import type { SubscriberStore } from "../core/store.js";
+import { parseSubscribeForm, type FormEntry, type SubscribeRequest } from "../core/subscribe-form.js";
+import { subscribe } from "../core/subscribers.js";
+import { unsubscribeToken } from "../core/tokens.js";
+import { verifyTurnstile } from "../core/turnstile.js";
+import { resolveMessages } from "../messages/index.js";
+import type { ResolvedOptions } from "../options.js";
+import type { Environment } from "./environment.js";
+import { policyOf, TURNSTILE_TIMEOUT_MS } from "./policy.js";
+
+export type Mailer = Readonly<{ send(message: ConfirmationEmail): Promise<void> }>;
+export type ErrorLog = Readonly<{ error(message: string): void }>;
+
+export type SubscribeDeps = Readonly<{
+  options: ResolvedOptions;
+  environment: Environment;
+  store: SubscriberStore;
+  mailer: Mailer | undefined;
+  siteUrl: string;
+  ip: string | null;
+  fetch: typeof fetch;
+  turnstileVerifyUrl: string;
+  now: Date;
+  log: ErrorLog;
+}>;
+
+/** `turnstileSecret` is null exactly when Turnstile is off. */
+type Readiness = Readonly<
+  | { ok: true; secret: string; turnstileSecret: string | null; mailer: Mailer }
+  | { ok: false; missing: readonly string[] }
+>;
+type Ready = Extract<Readiness, { ok: true }>;
+
+const missingPrerequisites = (deps: SubscribeDeps): readonly string[] => [
+  ...(deps.environment.ok ? [] : [deps.environment.reason]),
+  ...(deps.siteUrl === "" ? ["the site URL is not configured in EmDash"] : []),
+  ...(deps.mailer === undefined ? ["no email provider is configured in EmDash"] : []),
+  ...(deps.options.turnstile !== false && deps.environment.ok && deps.environment.turnstileSecret === null
+    ? ["TURNSTILE_SECRET_KEY is missing while Turnstile is on"]
+    : []),
+];
+
+const readiness = (deps: SubscribeDeps): Readiness => {
+  const { environment, mailer, options } = deps;
+  const missing = missingPrerequisites(deps);
+  return environment.ok && mailer !== undefined && missing.length === 0
+    ? {
+        ok: true,
+        secret: environment.secret,
+        turnstileSecret: options.turnstile === false ? null : environment.turnstileSecret,
+        mailer,
+      }
+    : { ok: false, missing };
+};
+
+const passesTurnstile = async (deps: SubscribeDeps, ready: Ready, request: SubscribeRequest): Promise<boolean> => {
+  if (ready.turnstileSecret === null) return true;
+  if (request.turnstileToken === null) return false;
+  return verifyTurnstile({
+    fetch: deps.fetch,
+    secret: ready.turnstileSecret,
+    token: request.turnstileToken,
+    ip: deps.ip,
+    url: deps.turnstileVerifyUrl,
+    timeoutMs: TURNSTILE_TIMEOUT_MS,
+  });
+};
+
+/** Writes, then mails. A failed mail leaves the pending document, so the cooldown applies to the retry. */
+const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeRequest): Promise<void> => {
+  const { options } = deps;
+  const result = await subscribe(deps.store, policyOf(options, ready.secret), { now: deps.now }, request);
+  if (result.kind === "silent") return;
+  await ready.mailer.send(
+    buildConfirmationEmail({
+      to: request.email,
+      siteUrl: deps.siteUrl,
+      basePath: options.basePath,
+      locale: request.locale,
+      confirmToken: result.confirmToken,
+      unsubscribeToken: unsubscribeToken(ready.secret, result.id),
+      messages: resolveMessages(request.locale, options.messages),
+      siteName: options.siteName,
+      days: options.pendingTtlDays,
+      ...(options.replyTo === undefined ? {} : { replyTo: options.replyTo }),
+    }),
+  );
+};
+
+const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** Answers the sign-up form with the location of its 303 redirect. */
+export const handleSubscribe = async (deps: SubscribeDeps, entries: readonly FormEntry[]): Promise<string> => {
+  const { options } = deps;
+  const parsed = parseSubscribeForm(entries, {
+    locales: options.locales,
+    defaultLocale: options.defaultLocale,
+    turnstile: options.turnstile !== false,
+  });
+  if (!parsed.ok && parsed.field === "bot") return feedbackLocation("/", { ok: true });
+
+  const returnTo = parsed.ok ? parsed.request.returnTo : parsed.returnTo;
+  const fail = (field: FieldError): string => feedbackLocation(returnTo, { ok: false, field });
+  const ready = readiness(deps);
+  if (!ready.ok) {
+    deps.log.error(`Waitlist sign-up refused: ${ready.missing.join("; ")}`);
+    return fail("unavailable");
+  }
+  if (!parsed.ok) return fail(parsed.field);
+  if (!(await passesTurnstile(deps, ready, parsed.request))) return fail("captcha");
+
+  try {
+    await register(deps, ready, parsed.request);
+  } catch (error) {
+    deps.log.error(`Waitlist sign-up failed: ${describeError(error)}`);
+    return fail("unavailable");
+  }
+  return feedbackLocation(returnTo, { ok: true });
+};

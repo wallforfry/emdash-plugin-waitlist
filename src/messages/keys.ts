@@ -29,9 +29,19 @@ export const MESSAGE_KEYS = [
   "admin.download",
   "admin.delete",
   "admin.deleted",
+  "admin.missing",
+  "admin.cancel",
+  "admin.deleteConfirm",
+  "admin.purgeConfirm",
+  "admin.downloadHint",
+  "admin.empty",
+  "admin.email",
+  "admin.locale",
+  "admin.createdAt",
+  "admin.confirmedAt",
 ] as const;
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
-/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}. */
+/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}. */
 export type Messages = Readonly<Record<MessageKey, string>>;
