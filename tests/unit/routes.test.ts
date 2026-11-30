@@ -166,16 +166,22 @@ describe("handleSubscribe", () => {
   });
 
   test("a mail failure answers unavailable, logs, and keeps the pending subscriber", async () => {
-    const failing = deps({ mailer: { send: async () => Promise.reject(new Error("smtp down")) } });
+    const failing = deps({
+      mailer: { send: async () => Promise.reject(new Error("550 <ada@example.test> rejected")) },
+    });
     expect(await handleSubscribe(failing, signUp())).toBe("/?waitlist=error&field=unavailable");
     expect(recorder.errors).toHaveLength(1);
+    expect(recorder.errors[0]).toContain("mail");
+    expect(recorder.errors[0]).not.toMatch(/@|550/);
     expect(store.all().map((entry) => entry.data.status)).toEqual(["pending"]);
   });
 
   test("a storage failure answers unavailable and logs", async () => {
-    const broken = { ...store, getVersioned: async () => Promise.reject(new Error("db down")) };
+    const broken = { ...store, getVersioned: async () => Promise.reject(new Error("no row for ada@example.test")) };
     expect(await handleSubscribe(deps({ store: broken }), signUp())).toBe("/?waitlist=error&field=unavailable");
     expect(recorder.errors).toHaveLength(1);
+    expect(recorder.errors[0]).toContain("storing");
+    expect(recorder.errors[0]).not.toContain("@");
     expect(recorder.mails).toEqual([]);
   });
 });
