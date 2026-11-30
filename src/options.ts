@@ -6,7 +6,8 @@ import type { MessageKey } from "./messages/keys.js";
 const LOCALES = ["en", "fr"] as const;
 type Locale = (typeof LOCALES)[number];
 
-const BASE_PATH = /^\/[^/\s?#]+(?:\/[^/\s?#]+)*$/;
+/** URL-safe segments only, none made of dots alone, so the path is used verbatim in a Location header. */
+const BASE_PATH = /^(?:\/(?!\.+(?:\/|$))[A-Za-z0-9._~-]+)+$/;
 const CRON_FIELDS = 5;
 
 const messageOverrides = z.partialRecord(z.enum(MESSAGE_KEYS), z.string());
@@ -25,7 +26,7 @@ const optionsSchema = z
       .optional(),
     basePath: z
       .string()
-      .regex(BASE_PATH, "must start with a slash and have no trailing slash")
+      .regex(BASE_PATH, "must be slash-separated segments of letters, digits and . _ ~ -, with no trailing slash")
       .default("/waitlist"),
     purgeSchedule: z
       .string()

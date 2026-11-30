@@ -29,6 +29,10 @@ describe("resolveOptions", () => {
     expect(() => resolveOptions({ siteName: "A", basePath: "/waitlist/" })).toThrow(/basePath/);
     expect(() => resolveOptions({ siteName: "A", basePath: "/" })).toThrow(/basePath/);
   });
+  test.each(["/\\evil.test", "/a\tb", "/a%2Fb", "/caf\u00e9", "/a b", "/a?b", "/..", "/a/./b"])("basePath %j is refused", (basePath) =>
+    expect(() => resolveOptions({ siteName: "A", basePath })).toThrow(/basePath/));
+  test.each(["/waitlist", "/a/b-c_d.e~f", "/V2", "/.well"])("basePath %s is accepted", (basePath) =>
+    expect(resolveOptions({ siteName: "A", basePath }).basePath).toBe(basePath));
   test("pendingTtlDays must be an integer from 1 to 90", () =>
     [0, 91, 1.5].forEach((pendingTtlDays) =>
       expect(() => resolveOptions({ siteName: "A", pendingTtlDays })).toThrow(/pendingTtlDays/),
