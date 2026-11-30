@@ -1,0 +1,43 @@
+{
+  "name": "emdash-plugin-waitlist",
+  "version": "0.0.0",
+  "description": "Double opt-in waiting list for EmDash and Astro",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wallforfry/emdash-plugin-waitlist.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit tests/integration --passWithNoTests",
+    "test:e2e": "playwright test"
+  },
+  "peerDependencies": {
+    "astro": "^7.3.0",
+    "emdash": "~1.6.0",
+    "kysely": "^0.29.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.20.7",
+    "astro": "^7.4.13",
+    "emdash": "1.6.0",
+    "eslint": "^9.39.5",
+    "kysely": "0.29.9",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^3.2.7",
+    "zod": "^4.6.0"
+  },
+  "packageManager": "pnpm@10.33.3"
+}
