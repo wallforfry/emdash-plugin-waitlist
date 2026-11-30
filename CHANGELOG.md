@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.1 (unreleased)
+
+- When EmDash runs without a scheduler, the warning that expired sign-ups will not be purged automatically is
+  logged once per process instead of on every sign-up and admin page visit. Errors while scheduling the purge
+  are still logged each time.
+- A sign-up or an admin page visit restoring a purge schedule that differs from `purgeSchedule` is now covered
+  by end-to-end tests.
+- CI type-checks the `.astro` components with `astro check` and lints the commit messages of pull requests.
+
 ## 0.1.0 (2026-11-30)
 
 First release.
