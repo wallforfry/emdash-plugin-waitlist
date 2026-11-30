@@ -16,7 +16,7 @@ joins the list only when the visitor opens the link and confirms.
 
 ## Requirements
 
-- EmDash 1.6 (`~1.6.0`) and Astro 7 (`^7.3.0`), with `kysely` and `zod` as peer dependencies.
+- EmDash 1.6 (`~1.6.0`) and Astro 7 (`^7.3.0`), with `zod` as a peer dependency.
 - Node 22.23.4 or later.
 - An e-mail provider configured in EmDash. Without one, sign-ups answer "unavailable".
 - The public site URL, set as described in [Site URL](#site-url). Confirmation links are absolute, so without it sign-ups answer "unavailable".
@@ -26,7 +26,7 @@ joins the list only when the visitor opens the link and confirms.
 
 ```sh
 pnpm astro add emdash-plugin-waitlist
-pnpm add kysely zod   # peer dependencies, if your package manager does not install them
+pnpm add zod   # peer dependency, if your package manager does not install it
 ```
 
 `astro add` inserts a bare `waitlist()` call into `astro.config.mjs`. That call throws, because `siteName`

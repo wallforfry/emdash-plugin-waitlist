@@ -55,7 +55,6 @@
   "peerDependencies": {
     "astro": "^7.3.0",
     "emdash": "~1.6.0",
-    "kysely": "^0.29.0",
     "zod": "^4.6.0"
   },
   "devDependencies": {
