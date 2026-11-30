@@ -60,5 +60,5 @@ describe("buildConfirmationEmail", () => {
   });
 
   test("has neither em dash nor middle dot", () =>
-    expect(`${email.subject}${email.text}`).not.toMatch(/[—·]/));
+    expect(`${email.subject}${email.text}`).not.toMatch(/[\u2014\u00b7]/));
 });

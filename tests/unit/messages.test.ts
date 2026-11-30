@@ -13,7 +13,7 @@ describe("bundled copy", () => {
       ),
     ));
   test("no copy contains an em dash or a middle dot", () =>
-    [...Object.values(en), ...Object.values(fr)].forEach((text) => expect(text).not.toMatch(/[—·]/)));
+    [...Object.values(en), ...Object.values(fr)].forEach((text) => expect(text).not.toMatch(/[\u2014\u00b7]/)));
 });
 
 describe("resolveMessages", () => {
