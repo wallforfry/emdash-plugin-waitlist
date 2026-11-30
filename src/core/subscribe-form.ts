@@ -25,17 +25,20 @@ export type SubscribeFormResult = Readonly<
 const HONEYPOT_FIELD = "website";
 const TURNSTILE_FIELD = "cf-turnstile-response";
 const BACKSLASH = 0x5c;
-const DELETE = 0x7f;
 const FIRST_PRINTABLE = 0x20;
+const LAST_PRINTABLE = 0x7e;
+const MAX_RETURN_PATH_LENGTH = 2048;
 
+/** Printable ASCII only: a Location header cannot carry anything else. */
 const isUnsafeChar = (char: string): boolean => {
   const code = char.charCodeAt(0);
-  return code < FIRST_PRINTABLE || code === DELETE || code === BACKSLASH;
+  return code < FIRST_PRINTABLE || code > LAST_PRINTABLE || code === BACKSLASH;
 };
 
 /** Same-origin absolute path only; anything else collapses to the site root. */
 export const safeReturnPath = (raw: string | undefined): string => {
   if (raw === undefined || !raw.startsWith("/") || raw.startsWith("//")) return "/";
+  if (raw.length > MAX_RETURN_PATH_LENGTH) return "/";
   return [...raw].some(isUnsafeChar) ? "/" : raw;
 };
 

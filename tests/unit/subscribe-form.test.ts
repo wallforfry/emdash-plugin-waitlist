@@ -88,6 +88,11 @@ describe("safeReturnPath", () => {
     "/a\u0000b",
     "/a\u007fb",
     "/a\tb",
+    "/caf\u00e9",
+    "/a\u2028b",
+    `/${"a".repeat(2048)}`,
   ])("collapses %j to the root", (raw) => expect(safeReturnPath(raw)).toBe("/"));
-  test.each(["/", "/fr/?a=1#waitlist", "/blog/post"])("keeps %s", (raw) => expect(safeReturnPath(raw)).toBe(raw));
+  test.each(["/", "/fr/?a=1#waitlist", "/blog/post", "/caf%C3%A9", `/${"a".repeat(2047)}`])("keeps %s", (raw) =>
+    expect(safeReturnPath(raw)).toBe(raw),
+  );
 });
