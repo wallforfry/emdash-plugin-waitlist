@@ -9,7 +9,7 @@
     "url": "git+https://github.com/wallforfry/emdash-plugin-waitlist.git"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.23.4"
   },
   "exports": {
     ".": {
