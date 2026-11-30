@@ -26,22 +26,31 @@ joins the list only when the visitor opens the link and confirms.
 
 ```sh
 pnpm astro add emdash-plugin-waitlist
+pnpm add kysely zod   # peer dependencies, if your package manager does not install them
 ```
 
-Then create the integration and hand its plugin to EmDash, in `astro.config.mjs`:
+`astro add` inserts a bare `waitlist()` call into `astro.config.mjs`. That call throws, because `siteName`
+is required: replace it with the configuration below. This is a complete `astro.config.mjs` for a Node
+server. `emdash()` and the waitlist integration must both be present, in either order.
 
 ```js
+import node from "@astrojs/node";
+import react from "@astrojs/react";
 import { defineConfig } from "astro/config";
-import emdash from "emdash/astro";
+import emdash, { local } from "emdash/astro";
+import { sqlite } from "emdash/db";
 import waitlist from "emdash-plugin-waitlist";
 
 const list = waitlist({ siteName: "My site" });
 
 export default defineConfig({
   output: "server",
+  adapter: node({ mode: "standalone" }),
   integrations: [
+    react(),
     emdash({
-      // database, storage...
+      database: sqlite({ url: "file:./data/site.db" }),
+      storage: local({ directory: "./data/uploads", baseUrl: "/_emdash/api/media/file" }),
       plugins: [list.plugin],
     }),
     list,
@@ -49,8 +58,9 @@ export default defineConfig({
 });
 ```
 
-`list.plugin` must be passed to `emdash({ plugins })`, and `emdash()` must come before the waitlist integration. The build
-fails with an error naming that line until both are true.
+Database, storage and adapter are EmDash's own choices: see the EmDash documentation for the other options.
+`list.plugin` must be passed to `emdash({ plugins })`; the build fails with an error naming that line until it
+is.
 
 ## Environment variables
 
@@ -67,8 +77,8 @@ openssl rand -base64 48
 ```
 
 The variables are read from the process environment at request time, so set them where the server runs. When
-`WAITLIST_SECRET` is missing or too short, sign-ups, confirmations and unsubscribes answer "unavailable" and
-the reason is logged.
+`WAITLIST_SECRET` is missing or too short, the form answers "unavailable", the confirm and unsubscribe
+actions and the admin CSV download answer HTTP 503, and the reason is logged.
 
 Off Cloudflare, EmDash sees the address of your reverse proxy unless you declare which header carries the
 client address. Without `EMDASH_TRUSTED_PROXY_HEADERS`, Turnstile verifies the proxy's address instead of the
@@ -88,7 +98,7 @@ Options must be plain JSON: no functions.
 | `pendingTtlDays` | `number` | `7` | Integer from 1 to 90. How long a confirmation link is valid and a pending sign-up is kept. |
 | `turnstile` | `false \| { siteKey: string }` | `false` | Cloudflare Turnstile on the form. Needs `TURNSTILE_SECRET_KEY`. |
 | `replyTo` | `string` | none | Reply-To of the confirmation e-mail. A valid address. |
-| `basePath` | `string` | `"/waitlist"` | Where the pages are mounted. Slash-separated segments of letters, digits and `. _ ~ -`, no trailing slash. |
+| `basePath` | `string` | `"/waitlist"` | Where the pages are mounted. Slash-separated segments of letters, digits and `. _ ~ -`, no trailing slash, no segment made of dots only. |
 | `stylesheet` | `string` | none | Same-origin absolute path of a stylesheet the pages load, such as `/waitlist.css`. |
 | `purgeSchedule` | `string` | `"17 3 * * *"` | Five-field cron expression of the purge of expired pending sign-ups. |
 
@@ -106,7 +116,7 @@ export const prerender = false;
 | Prop | Default | Notes |
 | --- | --- | --- |
 | `locale` | `defaultLocale` | Language of the form, the e-mail and the pages the visitor lands on. A language the site does not serve falls back to the default. |
-| `returnTo` | current path plus `#waitlist` | Same-origin path the visitor comes back to. An unsafe value is replaced by the current page. |
+| `returnTo` | current path plus `#waitlist` | Same-origin path the visitor comes back to. An omitted value gives the current path plus `#waitlist`; an unsafe value (not a same-origin path) gives `/`. |
 | `class` | none | Added to the form's wrapper. |
 
 - The host page must render on demand (`export const prerender = false`). The result of a sign-up comes back
@@ -252,7 +262,8 @@ does not run it as a formula.
 - The whole body is validated first: one invalid row imports nothing, and the answer is a 400 listing the
   issues.
 - An address already on the list, pending or confirmed, is skipped and never overwritten.
-- The answer is `{ "imported": 12, "skipped": 3 }`.
+- EmDash wraps the answer: `{ "success": true, "data": { "imported": 12, "skipped": 3 } }`. An invalid body
+  gives a 400 with `{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "Invalid import body", "details": { "issues": [...] } } }`.
 
 ```sh
 curl -X POST -H "Authorization: Bearer <EmDash API token with admin scope>" \

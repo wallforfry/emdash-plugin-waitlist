@@ -47,15 +47,15 @@ curl -X POST \
 The answer reports what happened:
 
 ```json
-{ "imported": 1180, "skipped": 20 }
+{ "success": true, "data": { "imported": 1180, "skipped": 20 } }
 ```
 
 Rules:
 
 - One request takes at most 1000 rows. Split a larger list and send the parts one after the other.
 - The body is validated whole before anything is written. One invalid row (bad address, unknown locale, bad
-  date, `confirmedAt` before `createdAt`) imports nothing and gives a 400 with the list of issues, so fix the
-  file and send it again.
+  date, `confirmedAt` before `createdAt`) imports nothing and gives a 400 whose `error.details.issues` lists the
+  problems, so fix the file and send it again.
 - An address already on the list, pending or confirmed, is skipped and never overwritten. Sending the same
   file twice is therefore safe: the second answer shows everything as skipped.
 - Imported subscribers can unsubscribe through the link of the CSV export, like any other.
@@ -63,7 +63,7 @@ Rules:
 ## Check, then clean up
 
 1. Open the "Waiting list" page of the EmDash admin and compare its confirmed count with the old system:
-   `imported` plus the addresses that confirmed through the new form should add up, and `skipped` accounts
+   `data.imported` plus the addresses that confirmed through the new form should add up, and `data.skipped` accounts
    for the rest.
 2. Download the CSV and keep it as the new reference.
 3. Remove the old form, its routes and its storage once the counts match.
