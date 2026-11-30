@@ -1,0 +1,75 @@
+import { z } from "zod";
+import { normalizeEmail } from "./core/email-address.js";
+import { MESSAGE_KEYS } from "./messages/keys.js";
+import type { MessageKey } from "./messages/keys.js";
+
+const LOCALES = ["en", "fr"] as const;
+type Locale = (typeof LOCALES)[number];
+
+const BASE_PATH = /^\/[^/\s?#]+(?:\/[^/\s?#]+)*$/;
+const CRON_FIELDS = 5;
+
+const messageOverrides = z.partialRecord(z.enum(MESSAGE_KEYS), z.string());
+
+const optionsSchema = z
+  .strictObject({
+    siteName: z.string().trim().min(1),
+    locales: z.array(z.enum(LOCALES)).min(1).default(["en", "fr"]),
+    defaultLocale: z.enum(LOCALES).optional(),
+    messages: z.strictObject({ en: messageOverrides.optional(), fr: messageOverrides.optional() }).default({}),
+    pendingTtlDays: z.number().int().min(1).max(90).default(7),
+    turnstile: z.union([z.literal(false), z.strictObject({ siteKey: z.string().min(1) })]).default(false),
+    replyTo: z
+      .string()
+      .refine((value) => normalizeEmail(value) !== null, "must be a valid e-mail address")
+      .optional(),
+    basePath: z
+      .string()
+      .regex(BASE_PATH, "must start with a slash and have no trailing slash")
+      .default("/waitlist"),
+    purgeSchedule: z
+      .string()
+      .refine((value) => value.trim().split(/\s+/).length === CRON_FIELDS, "must be a 5-field cron expression")
+      .default("17 3 * * *"),
+  })
+  .superRefine((value, ctx) => {
+    if (value.defaultLocale !== undefined && !value.locales.includes(value.defaultLocale)) {
+      ctx.addIssue({ code: "custom", path: ["defaultLocale"], message: "must be one of locales" });
+    }
+  });
+
+export type WaitlistOptions = z.input<typeof optionsSchema>;
+
+export type ResolvedOptions = Readonly<{
+  siteName: string;
+  locales: readonly Locale[];
+  defaultLocale: Locale;
+  messages: Readonly<Partial<Record<Locale, Readonly<Partial<Record<MessageKey, string>>>>>>;
+  pendingTtlDays: number;
+  turnstile: false | Readonly<{ siteKey: string }>;
+  replyTo?: string;
+  basePath: string;
+  purgeSchedule: string;
+}>;
+
+const formatIssue = (issue: z.core.$ZodIssue): string =>
+  `${issue.path.length > 0 ? issue.path.join(".") : "options"}: ${issue.message}`;
+
+/** Validates the integration options and fills defaults. Throws one Error listing every invalid field. */
+export const resolveOptions = (input: unknown): ResolvedOptions => {
+  const parsed = optionsSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new Error(`Invalid waitlist options:\n${parsed.error.issues.map(formatIssue).join("\n")}`);
+  }
+  const { replyTo, defaultLocale, messages, ...rest } = parsed.data;
+  const normalizedReplyTo = replyTo === undefined ? null : normalizeEmail(replyTo);
+  return {
+    ...rest,
+    messages: {
+      ...(messages.en === undefined ? {} : { en: messages.en }),
+      ...(messages.fr === undefined ? {} : { fr: messages.fr }),
+    },
+    defaultLocale: defaultLocale ?? rest.locales[0] ?? "en",
+    ...(normalizedReplyTo === null ? {} : { replyTo: normalizedReplyTo }),
+  };
+};
