@@ -347,6 +347,8 @@ pnpm build       # tsc, then copies the .astro files into dist
 `pnpm lint` runs ESLint and `pnpm typecheck` runs `tsc --noEmit`. `fixtures/site` is a working EmDash and
 Astro site that uses the package.
 
+Releases are published to npm from CI when a version tag is pushed: see [RELEASING.md](RELEASING.md).
+
 ## License
 
 [MIT](LICENSE)

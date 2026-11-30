@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - run: npm install -g npm@^11.5.1
+      - name: Check the tag matches the package version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match package.json version $version"
+            exit 1
+          fi
+      - name: Extract the release notes from the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          heading="$(grep -E "^## ${version//./\\.}( |$)" CHANGELOG.md || true)"
+          if [ -z "$heading" ] || printf '%s' "$heading" | grep -qi unreleased; then
+            echo "::error::CHANGELOG.md has no released section for $version (found: '$heading')"
+            exit 1
+          fi
+          awk -v version="$version" '/^## / { inside = ($2 == version); next } inside { print }' CHANGELOG.md \
+            > "$RUNNER_TEMP/release-notes.md"
+      # A version already on npm (the hand-published 0.1.0, or a rerun after a failed release step) is not republished.
+      - name: Check whether the version is already on npm
+        id: registry
+        run: |
+          spec="$(node -p "const p = require('./package.json'); p.name + '@' + p.version")"
+          if npm view "$spec" version > /dev/null 2>&1; then
+            echo "$spec is already on npm, skipping the publish"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.registry.outputs.published == 'false'
+        run: pnpm install --frozen-lockfile
+      # No token: npm authenticates through the OIDC trusted publisher and attaches provenance itself.
+      - if: steps.registry.outputs.published == 'false'
+        run: npm publish --access public
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" --verify-tag
