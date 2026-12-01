@@ -1,7 +1,61 @@
 # Migrating
 
+- [0.2 to 0.3](#02-to-03): upgrade a site that runs 0.2.
 - [0.1 to 0.2](#01-to-02): upgrade a site that runs 0.1.
 - [From another system](#from-another-system): move an existing waiting list into the package.
+
+## 0.2 to 0.3
+
+0.3 drops the `locales` setting: the visitor languages are the site's own. With an Astro `i18n` config they are
+its `locales`, and its `defaultLocale` is the default one. Without one, the site has a single language, the
+EmDash site locale, which EmDash reads from the `emdash:locale` option and which is `en` when unset.
+
+Check this before upgrading. A 0.2 site set to French only, or to French first, whose `emdash:locale` is unset
+or `en`, switches to English on 0.3, and its stored `messages.fr` texts are no longer read. Texts are read under
+the exact language tag: a site locale of `fr-FR` reads `messages.fr-FR`, not `messages.fr`.
+
+Pick the path that fits the site.
+
+### A site in one language
+
+Set the EmDash site locale to the exact tag its texts are stored under, `fr` for `messages.fr`. EmDash 1.6 has
+no admin field for it: the option is carried by backups and by `emdash site export` and `emdash site import`,
+and otherwise lives in the `options` table. With the server stopped, on SQLite or PostgreSQL:
+
+```sql
+INSERT INTO options (name, value) VALUES ('emdash:locale', '"fr"')
+ON CONFLICT (name) DO UPDATE SET value = excluded.value;
+```
+
+The value is JSON, hence the inner quotes. EmDash also uses this option to pick the language of its own system
+emails, such as invitations and magic links.
+
+### A site in several languages
+
+Add an `i18n` config to `astro.config.mjs`, with the language 0.2 had first as `defaultLocale`:
+
+```js
+export default defineConfig({
+  i18n: { locales: ["fr", "en"], defaultLocale: "fr" },
+  // ...
+});
+```
+
+This turns on Astro's i18n routing, which is more than a list of languages:
+
+- The pages of the default language keep their URLs; the others are expected under a folder named after their
+  language, such as `src/pages/en/`. Astro derives `Astro.currentLocale` from that path, and the form block's
+  "Page language" choice follows it.
+- A form placed in code with an explicit `locale` keeps it, whatever the page's path.
+- EmDash reads the same config for the languages of its own content. Read its i18n documentation before adding
+  a language to a site that already holds content.
+
+Each language's texts stay where 0.2 stored them, under `messages.en` and `messages.fr`.
+
+### The old setting
+
+The `locales` row 0.2 stored is left in the options table. Nothing reads it any more, and it is harmless to keep
+or delete.
 
 ## 0.1 to 0.2
 

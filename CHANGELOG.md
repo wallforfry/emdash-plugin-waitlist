@@ -11,11 +11,11 @@
 - The private `settings-import` route is gone. A 0.1 site moves its options during the 0.2.x step, as the
   [0.2.0 guide](https://github.com/wallforfry/emdash-plugin-waitlist/blob/v0.2.0/docs/migrating.md#01-to-02) describes.
 - The `locales` setting is gone. The visitor languages are the site's: `i18n.locales` and `i18n.defaultLocale`
-  of `astro.config.mjs`, or without an `i18n` config the EmDash site locale, then English. A 0.2 site that
-  offered French adds an `i18n` config such as `{ locales: ["en", "fr"], defaultLocale: "en" }`, its old default
-  as `defaultLocale`. Its stored texts stay where they were, under `messages.en` and `messages.fr`.
+  of `astro.config.mjs`, or without an `i18n` config the EmDash site locale, then English. A 0.2 site in French
+  either sets its site locale or adds an `i18n` config, or it switches to English: see
+  [docs/migrating.md](docs/migrating.md#02-to-03). Its stored texts stay under `messages.en` and `messages.fr`.
 - The Texts page is merged into the Waitlist page, now one sidebar entry with three tabs: Subscribers, Texts and
-  Settings. Its old path, `/texts`, opens the Texts tab. The admin route's action ids carry their tab, such as
+  Settings. The admin route's action ids carry their tab, such as
   `subscribers.purge`, and Texts are reset per part with `texts.restore` instead of per language.
 - The admin page follows the language of the EmDash admin, no longer the site's default language.
 - The form block's Language field starts on Page language. Blocks saved with Site default keep it.

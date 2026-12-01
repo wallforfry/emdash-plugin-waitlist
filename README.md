@@ -8,23 +8,24 @@ You install it once in `astro.config.mjs`. Everything after that happens in the 
 WordPress plugin is set up: the site name, the languages, the texts, Turnstile, and an editor places the form
 in any page from the rich-text editor.
 
-A visitor enters an address and ticks a consent box. The plugin sends a confirmation e-mail, and the address
+A visitor enters an address and ticks a consent box. The plugin sends a confirmation email, and the address
 joins the list only when the visitor opens the link and confirms.
 
 - Nobody is subscribed by someone else's typing: an address stays pending until its owner confirms.
 - Opening a link never changes anything. The confirm and unsubscribe pages ask for one click, so mail
   scanners that prefetch links do not confirm or unsubscribe anyone.
-- Every e-mail carries an unsubscribe link, and so does every row of the CSV export.
+- Every email carries an unsubscribe link, and so does every row of the CSV export.
 - Unconfirmed sign-ups are deleted after a delay you choose.
 - The form answers the same way whether or not an address is already on the list.
 
-Upgrading from 0.1? Upgrade to 0.2.x first: see [docs/migrating.md](docs/migrating.md#01-to-02).
+Upgrading? From 0.2, see [docs/migrating.md](docs/migrating.md#02-to-03): the languages now come from the site.
+From 0.1, upgrade to 0.2.x first: see [docs/migrating.md](docs/migrating.md#01-to-02).
 
 ## Requirements
 
 - EmDash 1.6 (`~1.6.0`) and Astro 7 (`^7.3.0`), with `zod` as a peer dependency.
 - Node 22.23.4 or later.
-- An e-mail provider configured in EmDash. Without one, sign-ups answer "unavailable".
+- An email provider configured in EmDash. Without one, sign-ups answer "unavailable".
 - The public site URL, set as described in [Site URL](#site-url). Confirmation links are absolute, so without it sign-ups answer "unavailable".
 - Native plugins only: this package is not a sandboxed plugin and does not run on the Cloudflare sandbox.
 
@@ -99,17 +100,22 @@ export default defineConfig({
 
 - Every language of `i18n.locales` is offered, and `i18n.defaultLocale` is the default one, used when a form or
   a link names a language the site does not have.
-- Without an `i18n` config the site has one language: the EmDash site locale, else English.
+- Without an `i18n` config the site has one language: the EmDash site locale (the `emdash:locale` option), else
+  English.
+- A locale written as an object, `{ path, codes }`, is offered under its `path`, which must then be a language
+  tag such as `pt-BR`; its `codes` are not matched. A tag ICU cannot read is left out.
 - English and French texts ship with the package, and a regional variant reads its language's texts: `fr-CA`
   gets the French ones. Any other language shows the English texts until they are translated in the
-  [Texts tab](#texts-tab).
+  [Texts tab](#texts-tab), and the form's `lang` attribute and the Turnstile widget then say `en`, the language
+  shown.
 
 ## The Waitlist page
 
 The package adds one entry to the EmDash admin sidebar, **Waitlist**, and one page with three tabs:
 [Subscribers](#subscribers-tab), [Texts](#texts-tab) and [Settings](#settings-tab). The page is worded in the
 language the administrator uses the EmDash admin in, English or French, and in English for any other. After an
-action, the page opens again on the tab it came from.
+action, the page opens again on the tab it came from. Edits not yet saved are dropped when you switch tab or
+language.
 
 Two things stay in English, because EmDash 1.6 shows them as the plugin declares them and a plugin cannot
 translate them:
@@ -136,8 +142,8 @@ and **Restore the original texts** buttons:
 
 | Part | Texts |
 | --- | --- |
-| Sign-up form | e-mail label and example, consent sentence, button, success message, the four error messages |
-| Confirmation e-mail | subject and message |
+| Sign-up form | email label and example, consent sentence, button, success message, the four error messages |
+| Confirmation email | subject and message |
 | Confirmation page | title, text, button |
 | Unsubscribe page | title, text, button |
 | Final messages | address confirmed, unsubscribed, link expired, link not valid, link back to the site |
@@ -145,37 +151,40 @@ and **Restore the original texts** buttons:
 - Each field shows the text visitors read now: yours if you changed it, else the original text of that
   language, else the English one. For a language the package has no texts for, a banner says so, and the fields
   start from the English text.
-- **Save** checks the part first. A text longer than 5000 characters, or an e-mail message without
-  `{confirmUrl}` or `{unsubscribeUrl}`, saves nothing and names the field. Without the first link nobody can
+- **Save** checks the part first. A text longer than 5000 characters, or an email message without
+  `{confirmUrl}` or `{unsubscribeUrl}`, is refused: nothing is saved and the field is named. Without the first link nobody can
   confirm, and without the second the message has no way out. Only the texts that differ from the original are
   stored, so a field left as it was follows the package's updates. An emptied field goes back to the original.
 - **Restore the original texts** brings every text of that part, in that language, back to the original.
+- When the stored texts of a language cannot be read, or are no longer valid, the tab says so and refuses to
+  save or restore any part of it, so they are not overwritten unseen. Visitors see the original texts meanwhile.
 
 Placeholders, written `{name}`:
 
-- `{siteName}`: form, e-mail and page texts, filled from the Site name setting.
-- `{days}`: the e-mail message, the number of days a confirmation link stays valid.
-- `{confirmUrl}` and `{unsubscribeUrl}`: the e-mail message only.
+- `{siteName}`: form, email and page texts, filled from the Site name setting.
+- `{days}`: the email message, the number of days a confirmation link stays valid.
+- `{confirmUrl}` and `{unsubscribeUrl}`: the email message only.
 
 An unknown placeholder is left as written. The texts of a language are stored under the `messages.<locale>`
 setting, for any site language.
 
 ### Settings tab
 
-Every setting that does not shape the build. Nothing is filled in on a fresh install, and a line under the form
-states what an empty field falls back to. The form, the pages and the plugin read the settings on every request,
+Every setting that does not shape the build. On a fresh install only the purge delay and schedule are filled
+in, with their defaults; a line under the form states what an empty field falls back to. The form, the pages and the plugin read the settings on every request,
 so a saved change shows on the next page view, with no restart and no rebuild.
 
 | Key | Label | Default | Notes |
 | --- | --- | --- | --- |
-| `siteName` | Site name | the EmDash site title, then the host name | Named in the consent text, the e-mail and the pages. The site title is the General settings title, or else the title given in the EmDash setup wizard. |
-| `replyTo` | Reply-to address | none | Reply-To of the confirmation e-mail. |
+| `siteName` | Site name | the EmDash site title, then the host name | Named in the consent text, the email and the pages. The site title is the General settings title, or else the title given in the EmDash setup wizard. |
+| `replyTo` | Reply-to address | none | Reply-To of the confirmation email. |
 | `pendingTtlDays` | Days before an unconfirmed sign-up is deleted | `7` | Integer from 1 to 90. Also how long a confirmation link is valid. |
-| `purgeSchedule` | Purge schedule | `17 3 * * *` | Five-field cron expression of the purge of expired pending sign-ups. A changed schedule applies at the next sign-up or admin page visit. |
+| `purgeSchedule` | Purge schedule | `17 3 * * *` | Five-field cron expression of the purge of expired pending sign-ups, read in UTC, as EmDash runs its cron. A changed schedule applies at the next sign-up or admin page visit. |
 | `turnstileSiteKey` | Turnstile site key | empty | Site key of a Cloudflare Turnstile widget. |
 | `turnstileSecretKey` | Turnstile secret key | empty | Secret key of the same widget. Saving it needs `EMDASH_ENCRYPTION_KEY`: see [Environment variables](#environment-variables). |
 
-- **Save** checks every field with the rules the plugin reads them with, and saves nothing if one is invalid.
+- **Save** checks every field with the rules the plugin reads them with. An invalid field, or a secret key
+  EmDash cannot encrypt, is refused and nothing is saved.
   An emptied field, or one set back to its default, is removed from storage, so the default keeps applying.
 - The secret key is write-only. EmDash stores it encrypted and never sends it back to the admin or to the
   browser: the field only shows that one is set. Leave it empty to keep the stored key, or use **Remove the
@@ -188,7 +197,7 @@ and Settings tabs show a warning.
 
 ## The form block
 
-An editor places the form from the rich-text editor: type `/` and choose **Waiting list form**, in the Forms
+An editor places the form from the rich-text editor: type `/` and choose **Waitlist form**, in the Forms
 category. The block has two fields:
 
 | Field | Default | Notes |
@@ -225,7 +234,7 @@ export const prerender = false;
 
 | Prop | Default | Notes |
 | --- | --- | --- |
-| `locale` | default language | Language of the form, the e-mail and the pages the visitor lands on. A language the site does not offer falls back to the default. |
+| `locale` | default language | Language of the form, the email and the pages the visitor lands on. A language the site does not offer falls back to the default. |
 | `returnTo` | current path plus the anchor | Same-origin path the visitor comes back to. An unsafe value (not a same-origin path) gives `/`. |
 | `anchor` | `waitlist` | Id of the form's wrapper and name of the form instance. Letters, digits, `_` and `-`, at most 64 characters. |
 | `class` | none | Added to the form's wrapper. |
@@ -306,7 +315,7 @@ plugin's `meta` storage from a backup and reload.
 ### Do not rotate the signing secret
 
 The secret derives every subscriber id and signs every unsubscribe link. Replacing it, for instance by deleting
-the plugin's stored secret, changes every id: all the unsubscribe links already sent, in e-mails and in
+the plugin's stored secret, changes every id: all the unsubscribe links already sent, in emails and in
 exported CSVs, stop working, and the subscribers already stored can no longer be found by their address, so a
 returning address is stored again beside the old document.
 
@@ -316,8 +325,8 @@ Mounted under `basePath` (default `/waitlist`), rendered on demand.
 
 | Path | Purpose |
 | --- | --- |
-| `/waitlist/confirm?t=...&l=...` | Linked from the confirmation e-mail. Shows a button that posts the token to confirm. |
-| `/waitlist/unsubscribe?t=...&l=...` | Linked from the e-mail and from the CSV. Shows a button that posts the token to unsubscribe. |
+| `/waitlist/confirm?t=...&l=...` | Linked from the confirmation email. Shows a button that posts the token to confirm. |
+| `/waitlist/unsubscribe?t=...&l=...` | Linked from the email and from the CSV. Shows a button that posts the token to unsubscribe. |
 | `/waitlist/done?r=...&l=...` | Announces the result: confirmed, unsubscribed, expired or invalid. |
 
 A GET request never confirms or unsubscribes anyone: the action happens on the POST behind the button. The
@@ -415,10 +424,10 @@ Only import addresses whose owners already gave a double opt-in consent. See
 
 The plugin stores one document per subscriber, in EmDash's plugin storage:
 
-- the normalised e-mail address;
+- the normalised email address;
 - the locale chosen at sign-up;
 - the status, pending or confirmed;
-- the sign-up instant, refreshed whenever a new confirmation e-mail goes out while the address is pending;
+- the sign-up instant, refreshed whenever a new confirmation email goes out while the address is pending;
 - the confirmation instant, once confirmed;
 - the SHA-256 hash of the confirmation token, never the token itself.
 
@@ -439,8 +448,8 @@ Data is deleted:
   it when it is missing or when `purgeSchedule` changed;
 - on demand, by an administrator, from the Subscribers tab.
 
-A visitor who signs up again within ten minutes of the previous attempt gets no new e-mail, and an address
-that is already confirmed gets none. A sign-up whose confirmation e-mail fails to send is withdrawn, so
+A visitor who signs up again within ten minutes of the previous attempt gets no new email, and an address
+that is already confirmed gets none. A sign-up whose confirmation email fails to send is withdrawn, so
 trying again sends one. The answer does not show either case.
 
 ## Limits and non-goals
@@ -453,7 +462,7 @@ trying again sends one. The answer does not show either case.
 - `basePath` and `stylesheet` cannot be changed from the admin: the pages are mounted at build time, and the
   stylesheet is a site asset.
 - Import is capped at 1000 rows per request.
-- The package collects addresses and sends the confirmation e-mail, as plain text. It does not send
+- The package collects addresses and sends the confirmation email, as plain text. It does not send
   newsletters or campaigns: take the CSV to the tool that does.
 
 ## Development
