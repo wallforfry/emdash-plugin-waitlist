@@ -1,0 +1,116 @@
+import { z } from "zod";
+import { normalizeEmail } from "./email-address.js";
+import { isVisitorMessageKey, validateTexts } from "./texts.js";
+import type { TextOverrides } from "./texts.js";
+
+export const LOCALES = ["en", "fr"] as const;
+export type Locale = (typeof LOCALES)[number];
+
+export const SETTING_KEYS = [
+  "siteName",
+  "locales",
+  "replyTo",
+  "pendingTtlDays",
+  "purgeSchedule",
+  "turnstileSiteKey",
+  "turnstileSecretKey",
+] as const;
+export type SettingKey = (typeof SETTING_KEYS)[number];
+
+export type RawSettings = Readonly<Partial<Record<SettingKey | `messages.${Locale}`, unknown>>>;
+
+export type SiteFacts = Readonly<{ name: string; host: string; turnstileSecretSet: boolean }>;
+
+export type Settings = Readonly<{
+  siteName: string;
+  locales: readonly Locale[];
+  defaultLocale: Locale;
+  messages: Readonly<Partial<Record<Locale, TextOverrides>>>;
+  pendingTtlDays: number;
+  turnstile: false | Readonly<{ siteKey: string }>;
+  replyTo?: string;
+  purgeSchedule: string;
+  turnstileSiteKeyWithoutSecret: boolean;
+}>;
+
+export const DEFAULT_PENDING_TTL_DAYS = 7;
+export const DEFAULT_PURGE_SCHEDULE = "17 3 * * *";
+const CRON_FIELDS = 5;
+
+export const emailAddressSchema = z.string().refine((value) => normalizeEmail(value) !== null, "must be a valid e-mail address");
+export const pendingTtlDaysSchema = z.number().int().min(1).max(90);
+export const purgeScheduleSchema = z
+  .string()
+  .refine((value) => value.trim().split(/\s+/).length === CRON_FIELDS, "must be a 5-field cron expression");
+
+const localesSchema = z
+  .string()
+  .transform((value) => value.split(",").map((part) => part.trim()))
+  .pipe(z.array(z.enum(LOCALES)).min(1))
+  .refine((locales) => new Set(locales).size === locales.length, "must not repeat a language");
+
+type Read<T> = Readonly<{ value: T | undefined; dropped: readonly string[] }>;
+
+const isUnset = (raw: unknown): boolean => raw === undefined || raw === null || raw === "";
+
+const readField = <T>(key: string, raw: unknown, schema: z.ZodType<T>): Read<T> => {
+  if (isUnset(raw)) {
+    return { value: undefined, dropped: [] };
+  }
+  const parsed = schema.safeParse(raw);
+  return parsed.success ? { value: parsed.data, dropped: [] } : { value: undefined, dropped: [key] };
+};
+
+const readMessages = (locale: Locale, raw: unknown): Read<TextOverrides> => {
+  const key = `messages.${locale}`;
+  const entries = z.record(z.string(), z.unknown()).safeParse(raw);
+  if (isUnset(raw)) {
+    return { value: undefined, dropped: [] };
+  }
+  if (!entries.success) {
+    return { value: undefined, dropped: [key] };
+  }
+  const names = Object.keys(entries.data);
+  const ignored = names.filter((name) => !isVisitorMessageKey(name)).map((name) => `${key}.${name}`);
+  const validated = validateTexts(Object.fromEntries(Object.entries(entries.data).filter(([name]) => isVisitorMessageKey(name))));
+  return validated.ok
+    ? { value: validated.texts, dropped: ignored }
+    : { value: undefined, dropped: [...ignored, key] };
+};
+
+const readSiteName = (raw: unknown, site: SiteFacts): Readonly<{ value: string; dropped: readonly string[] }> => {
+  const field = readField("siteName", raw, z.string().trim().min(1));
+  return { value: field.value ?? (site.name.trim() || site.host), dropped: field.dropped };
+};
+
+/** Validates raw stored values field by field: an invalid one falls back to its default and is named in `dropped`. */
+export const readSettings = (raw: RawSettings, site: SiteFacts): Readonly<{ settings: Settings; dropped: readonly string[] }> => {
+  const siteName = readSiteName(raw.siteName, site);
+  const locales = readField("locales", raw.locales, localesSchema);
+  const replyTo = readField("replyTo", raw.replyTo, emailAddressSchema);
+  const pendingTtlDays = readField("pendingTtlDays", raw.pendingTtlDays, pendingTtlDaysSchema);
+  const purgeSchedule = readField("purgeSchedule", raw.purgeSchedule, purgeScheduleSchema);
+  const siteKey = readField("turnstileSiteKey", raw.turnstileSiteKey, z.string().trim().min(1));
+  const en = readMessages("en", raw["messages.en"]);
+  const fr = readMessages("fr", raw["messages.fr"]);
+  const servedLocales = locales.value ?? ["en"];
+  const normalizedReplyTo = replyTo.value === undefined ? null : normalizeEmail(replyTo.value);
+  const turnstileOn = siteKey.value !== undefined && site.turnstileSecretSet;
+  return {
+    settings: {
+      siteName: siteName.value,
+      locales: servedLocales,
+      defaultLocale: servedLocales[0] ?? "en",
+      messages: {
+        ...(en.value === undefined ? {} : { en: en.value }),
+        ...(fr.value === undefined ? {} : { fr: fr.value }),
+      },
+      pendingTtlDays: pendingTtlDays.value ?? DEFAULT_PENDING_TTL_DAYS,
+      turnstile: turnstileOn ? { siteKey: siteKey.value } : false,
+      ...(normalizedReplyTo === null ? {} : { replyTo: normalizedReplyTo }),
+      purgeSchedule: purgeSchedule.value ?? DEFAULT_PURGE_SCHEDULE,
+      turnstileSiteKeyWithoutSecret: siteKey.value !== undefined && !site.turnstileSecretSet,
+    },
+    dropped: [siteName, locales, replyTo, pendingTtlDays, purgeSchedule, siteKey, en, fr].flatMap((read) => read.dropped),
+  };
+};
