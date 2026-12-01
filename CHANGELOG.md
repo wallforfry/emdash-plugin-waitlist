@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - unreleased
+## 0.2.0 (2026-12-01)
 
 The waiting list is configured from the EmDash admin, under Plugins > Waiting list. Upgrade with the steps of
 [docs/migrating.md](docs/migrating.md#01-to-02).
