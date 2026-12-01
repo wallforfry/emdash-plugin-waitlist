@@ -19,6 +19,8 @@ export type AdminView = Readonly<{
   downloadUrl: string;
   downloadTtlMinutes: number;
   pendingTtlDays: number;
+  turnstileWithoutSecret: boolean;
+  turnstileSecretUnreadable: boolean;
   toast?: Toast;
 }>;
 
@@ -113,6 +115,19 @@ const listActions = ({ messages, downloadUrl, pendingTtlDays }: AdminView) => ({
 export const renderAdminPage = (view: AdminView) => ({
   blocks: [
     { type: "header", text: view.messages["admin.title"] },
+    ...(view.turnstileSecretUnreadable
+      ? [
+          {
+            type: "banner",
+            variant: "error",
+            title: view.messages["admin.signupsRefused"],
+            description: view.messages["admin.turnstileSecretUnreadable"],
+          },
+        ]
+      : []),
+    ...(view.turnstileWithoutSecret
+      ? [{ type: "banner", variant: "alert", description: view.messages["admin.turnstileWithoutSecret"] }]
+      : []),
     {
       type: "stats",
       items: [
@@ -125,4 +140,12 @@ export const renderAdminPage = (view: AdminView) => ({
     { type: "context", text: formatMessage(view.messages["admin.downloadHint"], { minutes: view.downloadTtlMinutes }) },
   ],
   ...(view.toast === undefined ? {} : { toast: view.toast }),
+});
+
+/** Shown instead of the list when no signing secret can be had, so the owner sees what to set. */
+export const renderUnavailableAdminPage = (messages: Messages, reason: string) => ({
+  blocks: [
+    { type: "header", text: messages["admin.title"] },
+    { type: "banner", variant: "error", title: messages["admin.unavailable"], description: reason },
+  ],
 });

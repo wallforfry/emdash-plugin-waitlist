@@ -1,21 +1,22 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { ConfirmationEmail } from "../../src/core/confirmation-email.js";
 import { signExport, subscriberId, unsubscribeToken } from "../../src/core/tokens.js";
-import { resolveOptions } from "../../src/options.js";
-import type { ResolvedOptions } from "../../src/options.js";
-import { readEnvironment } from "../../src/plugin/environment.js";
+import type { Settings } from "../../src/core/settings.js";
 import { exportCsv, handleExportDownload, handleImport } from "../../src/plugin/export-handlers.js";
 import { handleConfirm, handleUnsubscribe } from "../../src/plugin/link-handlers.js";
 import { policyOf } from "../../src/plugin/policy.js";
 import { handleSubscribe, type SubscribeDeps } from "../../src/plugin/subscribe-handler.js";
 import { memoryStore } from "./memory-store.js";
+import { settingsOf } from "./settings-fixture.js";
 
 const SECRET = "s".repeat(32);
+const STORED = { ok: true, secret: SECRET } as const;
+const REFUSED = { ok: false, reason: "WAITLIST_SECRET (the 0.1 value, at least 32 characters) is required once to adopt existing subscribers (no signing secret stored yet)" } as const;
 const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-const BILINGUAL = resolveOptions({ siteName: "Acme", locales: ["en", "fr"] });
+const BILINGUAL = settingsOf({ locales: "en,fr" });
 
 const form = (fields: Readonly<Record<string, string>>) =>
   Object.entries(fields).map(([name, value]) => ({ name, value }));
@@ -39,8 +40,10 @@ beforeEach(() => {
 });
 
 const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
-  options: BILINGUAL,
-  environment: readEnvironment({ WAITLIST_SECRET: SECRET }),
+  settings: BILINGUAL,
+  basePath: "/waitlist",
+  secret: STORED,
+  turnstileSecret: { kind: "unset" },
   store,
   mailer: { send: async (message) => void recorder.mails.push(message) },
   siteUrl: SITE,
@@ -54,8 +57,8 @@ const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
 
 const withTurnstile = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps =>
   deps({
-    options: resolveOptions({ siteName: "Acme", turnstile: { siteKey: "site-key" } }),
-    environment: readEnvironment({ WAITLIST_SECRET: SECRET, TURNSTILE_SECRET_KEY: "ts" }),
+    settings: settingsOf({ turnstileSiteKey: "site-key" }, true),
+    turnstileSecret: { kind: "set", value: "ts" },
     ...overrides,
   });
 
@@ -63,22 +66,6 @@ const expectNothingHappened = () => {
   expect(store.all()).toEqual([]);
   expect(recorder.mails).toEqual([]);
 };
-
-describe("readEnvironment", () => {
-  test("reads both secrets", () =>
-    expect(readEnvironment({ WAITLIST_SECRET: SECRET, TURNSTILE_SECRET_KEY: "ts" })).toEqual({
-      ok: true,
-      secret: SECRET,
-      turnstileSecret: "ts",
-    }));
-  test("the Turnstile secret is optional", () =>
-    expect(readEnvironment({ WAITLIST_SECRET: SECRET })).toEqual({ ok: true, secret: SECRET, turnstileSecret: null }));
-  test.each([{}, { WAITLIST_SECRET: "" }, { WAITLIST_SECRET: "s".repeat(31) }])("refuses %j", (env) => {
-    const environment = readEnvironment(env);
-    expect(environment.ok).toBe(false);
-    expect(JSON.stringify(environment)).not.toContain("sss");
-  });
-});
 
 describe("handleSubscribe", () => {
   test("a valid sign-up stores a pending subscriber, sends one mail and redirects to success", async () => {
@@ -100,8 +87,17 @@ describe("handleSubscribe", () => {
     expect(recorder.mails[0]?.text).toContain("&l=fr");
   });
 
+  test("the redirect names the form that was submitted", async () => {
+    expect(await handleSubscribe(deps(), signUp({ returnTo: "/p#waitlist-abc", wl_form: "waitlist-abc" }))).toBe(
+      "/p?waitlist=ok&wl_form=waitlist-abc#waitlist-abc",
+    );
+    expect(await handleSubscribe(deps(), signUp({ email: "x", returnTo: "/p", wl_form: "waitlist-abc" }))).toBe(
+      "/p?waitlist=error&field=email&wl_form=waitlist-abc",
+    );
+  });
+
   test("the reply-to option reaches the mail", async () => {
-    await handleSubscribe(deps({ options: resolveOptions({ siteName: "Acme", replyTo: "hi@acme.test" }) }), signUp());
+    await handleSubscribe(deps({ settings: settingsOf({ replyTo: "hi@acme.test" }) }), signUp());
     expect(recorder.mails[0]?.replyTo).toBe("hi@acme.test");
   });
 
@@ -112,11 +108,15 @@ describe("handleSubscribe", () => {
   });
 
   test.each<[string, (overrides: Partial<SubscribeDeps>) => SubscribeDeps, Partial<SubscribeDeps>, string]>([
-    ["no secret", deps, { environment: readEnvironment({}) }, "WAITLIST_SECRET"],
-    ["a short secret", deps, { environment: readEnvironment({ WAITLIST_SECRET: "short" }) }, "WAITLIST_SECRET"],
+    ["no signing secret", deps, { secret: REFUSED }, "WAITLIST_SECRET"],
     ["no site URL", deps, { siteUrl: "" }, "site URL"],
     ["no mail provider", deps, { mailer: undefined }, "email"],
-    ["no Turnstile secret", withTurnstile, { environment: readEnvironment({ WAITLIST_SECRET: SECRET }) }, "TURNSTILE_SECRET_KEY"],
+    [
+      "an undecryptable Turnstile secret while Turnstile is on",
+      withTurnstile,
+      { turnstileSecret: { kind: "unreadable" } },
+      "the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)",
+    ],
   ])("%s answers unavailable, writes and sends nothing, and logs once", async (_name, build, overrides, named) => {
     expect(await handleSubscribe(build(overrides), signUp({ returnTo: "/join" }))).toBe(
       "/join?waitlist=error&field=unavailable",
@@ -153,6 +153,18 @@ describe("handleSubscribe", () => {
 
   test("an accepted Turnstile token lets the sign-up through", async () => {
     expect(await handleSubscribe(withTurnstile(), signUp({ "cf-turnstile-response": "token" }))).toBe("/?waitlist=ok");
+    expect(recorder.mails).toHaveLength(1);
+  });
+
+  test("an undecryptable Turnstile secret without a site key lets the sign-up through", async () => {
+    expect(await handleSubscribe(deps({ turnstileSecret: { kind: "unreadable" } }), signUp())).toBe("/?waitlist=ok");
+    expect(recorder.mails).toHaveLength(1);
+    expect(recorder.errors).toEqual([]);
+  });
+
+  test("a stored secret without a site key leaves Turnstile off", async () => {
+    await handleSubscribe(deps({ turnstileSecret: { kind: "set", value: "ts" } }), signUp());
+    expect(recorder.fetches).toEqual([]);
     expect(recorder.mails).toHaveLength(1);
   });
 
@@ -221,8 +233,9 @@ describe("handleSubscribe", () => {
 });
 
 const linkDeps = (overrides: Partial<Parameters<typeof handleConfirm>[0]> = {}) => ({
-  options: BILINGUAL,
-  environment: readEnvironment({ WAITLIST_SECRET: SECRET }),
+  settings: BILINGUAL,
+  basePath: "/waitlist",
+  secret: STORED,
   store,
   now: T0,
   log: { error: (message: string) => void recorder.errors.push(message) },
@@ -267,7 +280,7 @@ describe("handleConfirm", () => {
     }));
 
   test("without a secret it answers 503 and logs", async () => {
-    expect(await handleConfirm(linkDeps({ environment: readEnvironment({}) }), form({ token: "x" }))).toEqual({
+    expect(await handleConfirm(linkDeps({ secret: REFUSED }), form({ token: "x" }))).toEqual({
       status: 503,
     });
     expect(recorder.errors).toHaveLength(1);
@@ -294,7 +307,7 @@ describe("handleUnsubscribe", () => {
   test("the done page follows the base path", async () =>
     expect(
       await handleUnsubscribe(
-        linkDeps({ options: resolveOptions({ siteName: "Acme", basePath: "/list" }) }),
+        linkDeps({ basePath: "/list" }),
         form({ token: "x" }),
       ),
     ).toEqual({ status: 303, location: "/list/done?r=invalid&l=en" }));
@@ -308,10 +321,10 @@ const confirmedRows = (count: number) =>
     confirmedAt: new Date(T0.getTime() + i * MINUTE + 1).toISOString(),
   }));
 
-const importDeps = (options: ResolvedOptions = resolveOptions({ siteName: "Acme" })) => ({
+const importDeps = (settings: Settings = settingsOf()) => ({
   store,
-  policy: policyOf(options, SECRET),
-  locales: options.locales,
+  policy: policyOf(settings, SECRET),
+  locales: settings.locales,
 });
 
 describe("handleImport", () => {

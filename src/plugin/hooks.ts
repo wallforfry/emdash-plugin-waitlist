@@ -1,14 +1,15 @@
 import type { PluginContext, PluginHooks } from "emdash";
 import { purgePending } from "../core/subscribers.js";
-import type { ResolvedOptions } from "../options.js";
-import { currentEnvironment, storeOf } from "./context.js";
+import { storeOf } from "./context.js";
 import { policyOf } from "./policy.js";
+import type { SecretSource } from "./secret.js";
+import { loadSettings } from "./settings.js";
 
 export const PURGE_TASK = "purge";
 
 export type SchedulingContext = Readonly<Pick<PluginContext, "cron" | "log">>;
 
-export type PurgeScheduler = (ctx: SchedulingContext, options: ResolvedOptions) => Promise<void>;
+export type PurgeScheduler = (ctx: SchedulingContext, schedule: string) => Promise<void>;
 
 /**
  * EmDash runs the install and activate hooks once per database, so a changed `purgeSchedule`, or a cron
@@ -18,7 +19,7 @@ export type PurgeScheduler = (ctx: SchedulingContext, options: ResolvedOptions) 
  */
 export const createPurgeScheduler = (): PurgeScheduler => {
   let warnedUnavailable = false;
-  return async ({ cron, log }, options) => {
+  return async ({ cron, log }, schedule) => {
     if (cron === undefined) {
       if (warnedUnavailable) return;
       warnedUnavailable = true;
@@ -27,8 +28,8 @@ export const createPurgeScheduler = (): PurgeScheduler => {
     }
     try {
       const current = (await cron.list()).find((task) => task.name === PURGE_TASK);
-      if (current?.schedule === options.purgeSchedule) return;
-      await cron.schedule(PURGE_TASK, { schedule: options.purgeSchedule });
+      if (current?.schedule === schedule) return;
+      await cron.schedule(PURGE_TASK, { schedule });
     } catch (error) {
       log.error(`Could not schedule the waitlist purge: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -38,20 +39,21 @@ export const createPurgeScheduler = (): PurgeScheduler => {
 /** One per process, shared by the hooks and the routes. */
 export const ensurePurgeScheduled = createPurgeScheduler();
 
-const schedulePurge = (options: ResolvedOptions) => (_event: unknown, ctx: PluginContext) =>
-  ensurePurgeScheduled(ctx, options);
+const schedulePurge = async (_event: unknown, ctx: PluginContext) =>
+  ensurePurgeScheduled(ctx, (await loadSettings(ctx)).settings.purgeSchedule);
 
-export const createHooks = (options: ResolvedOptions): PluginHooks => ({
-  "plugin:install": schedulePurge(options),
-  "plugin:activate": schedulePurge(options),
+export const createHooks = (secrets: SecretSource): PluginHooks => ({
+  "plugin:install": schedulePurge,
+  "plugin:activate": schedulePurge,
   cron: async (event, ctx) => {
     if (event.name !== PURGE_TASK) return;
-    const environment = currentEnvironment();
-    if (!environment.ok) {
-      ctx.log.error(`Waitlist purge skipped: ${environment.reason}`);
+    const secret = await secrets.signing(ctx);
+    if (!secret.ok) {
+      ctx.log.error(`Waitlist purge skipped: ${secret.reason}`);
       return;
     }
-    const purged = await purgePending(storeOf(ctx), policyOf(options, environment.secret), { now: new Date() });
+    const { settings } = await loadSettings(ctx);
+    const purged = await purgePending(storeOf(ctx), policyOf(settings, secret.secret), { now: new Date() });
     ctx.log.info("Purged expired waitlist sign-ups", { purged });
   },
 });

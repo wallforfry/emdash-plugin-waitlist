@@ -3,7 +3,7 @@ import { TURNSTILE_SCRIPT_URL } from "../../src/astro/form-model.js";
 import { ROUTE_PREFIX } from "../../src/core/links.js";
 import { SUBSCRIBE_FIELDS } from "../../src/core/subscribe-form.js";
 import { formatMessage, resolveMessages, type MessageKey } from "../../src/messages/index.js";
-import { TURNSTILE_ACCEPTED_TOKEN } from "./fixture-env.js";
+import { TURNSTILE_ACCEPTED_TOKEN, TURNSTILE_TEST, type FixtureServer } from "./fixture-env.js";
 
 export const ROUTES = {
   subscribe: `${ROUTE_PREFIX}/subscribe`,
@@ -16,17 +16,19 @@ export const ROUTES = {
 } as const;
 
 export const ADMIN_PAGE = "/_emdash/admin/plugins/waitlist/";
+export const TEXTS_ADMIN_PAGE = `${ADMIN_PAGE}texts`;
+const SETTINGS_API = "/_emdash/api/admin/plugins/waitlist/settings";
 
 export type Locale = "en" | "fr";
 
-/** `siteName` in `fixtures/site/astro.config.mjs`. */
+/** `siteName` in the settings every server is seeded with. */
 export const SITE_NAME = "Fixture";
 export const HOME: Readonly<Record<Locale, string>> = { en: "/", fr: "/fr/" };
 
 /** The bundled copy of `locale`, as the fixture renders it. */
-export const copy = (locale: Locale) => {
+export const copy = (locale: Locale, siteName = SITE_NAME) => {
   const messages = resolveMessages(locale, {});
-  return (key: MessageKey): string => formatMessage(messages[key], { siteName: SITE_NAME });
+  return (key: MessageKey): string => formatMessage(messages[key], { siteName });
 };
 
 /** EmDash refuses a state-changing API call from a script without this header. */
@@ -45,6 +47,28 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 export const openAdminSession = async (request: APIRequestContext): Promise<void> => {
   expect((await request.get("/_emdash/api/auth/dev-bypass")).ok()).toBe(true);
 };
+
+/**
+ * Every load of the admin evaluates the dev server's pre-bundled EmDash admin, 17 MB of unminified script followed
+ * by a 37 MB inline source map, which no warm-up caches: about 3 s on an idle laptop, 8 s on a GitHub runner.
+ */
+export const ADMIN_RENDER_TIMEOUT = 30_000;
+
+export type SettingValues = Readonly<Record<string, string | number | null>>;
+
+/** Writes plugin settings through the admin settings API, as the admin's settings form does; `null` clears a key. */
+export const putSettings = async (request: APIRequestContext, values: SettingValues): Promise<void> => {
+  await openAdminSession(request);
+  const response = await request.put(SETTINGS_API, { data: { values }, headers: EMDASH_REQUEST });
+  expect(response.status(), await response.text()).toBe(200);
+};
+
+/** The settings each server starts its tests with. */
+export const seededSettings = ({ turnstile }: FixtureServer): SettingValues => ({
+  siteName: SITE_NAME,
+  locales: "en,fr",
+  ...(turnstile ? { turnstileSiteKey: TURNSTILE_TEST.siteKey, turnstileSecretKey: TURNSTILE_TEST.secretKey } : {}),
+});
 
 export type Mail = Readonly<{ subject: string; text: string }>;
 

@@ -6,14 +6,7 @@ import emdash, { local } from "emdash/astro";
 import { sqlite } from "emdash/db";
 import waitlist from "emdash-plugin-waitlist";
 
-const turnstileSiteKey = process.env.FIXTURE_TURNSTILE_SITE_KEY ?? "";
-
-const list = waitlist({
-  siteName: "Fixture",
-  locales: ["en", "fr"],
-  turnstile: turnstileSiteKey === "" ? false : { siteKey: turnstileSiteKey },
-  stylesheet: "/waitlist-test.css",
-});
+const list = waitlist({ stylesheet: "/waitlist-test.css" });
 
 export default defineConfig({
   output: "server",

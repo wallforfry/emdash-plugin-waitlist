@@ -9,6 +9,8 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -17,6 +19,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{ print $2 }')" >> "$GITHUB_OUTPUT"
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm check:astro
@@ -41,6 +45,10 @@ jobs:
   e2e:
     needs: check
     runs-on: ubuntu-latest
+    # The image ships the browser and its system libraries, so the job never calls apt. Its tag follows the
+    # Playwright version the lockfile installs, read by the check job.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.check.outputs.playwright }}-noble
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -49,8 +57,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm build
       - run: pnpm test:e2e
       - if: failure()
         uses: actions/upload-artifact@v4

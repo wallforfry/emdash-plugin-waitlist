@@ -1,0 +1,21 @@
+---
+import { getEmDashEntry } from "emdash";
+import { PortableText } from "emdash/ui";
+
+export const prerender = false;
+
+const { entry } = await getEmDashEntry("pages", Astro.params.slug ?? "");
+if (entry === null) return Astro.rewrite("/404");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{entry.data.title}</title>
+  </head>
+  <body>
+    <h1>{entry.data.title}</h1>
+    <PortableText value={entry.data.content} />
+  </body>
+</html>

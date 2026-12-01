@@ -1,38 +1,27 @@
-import { DatabaseSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
-import { databaseFile, FIXTURE_DIR } from "./fixture-env.js";
+import { DEFAULT_PURGE_SCHEDULE } from "../../src/core/settings.js";
+import { withFixtureDatabase } from "./fixture-database.js";
 
-/** `purgeSchedule` resolved from `fixtures/site/astro.config.mjs`, which leaves the default. */
-export const CONFIGURED_SCHEDULE = "17 3 * * *";
-/** Covers the server's own writes to the database, which SQLite serialises. */
-const BUSY_TIMEOUT_MS = 5_000;
+/** The default `purgeSchedule`: no server seeds that setting. */
+export const CONFIGURED_SCHEDULE = DEFAULT_PURGE_SCHEDULE;
 const POLL_TIMEOUT_MS = 10_000;
 
 const PURGE_TASK = { plugin: "waitlist", task: "purge" } as const;
 
 // EmDash exposes no cron API: these read and write its internal `_emdash_cron_tasks` table, and break if that changes.
-const openDatabase = (name: string, readOnly: boolean): DatabaseSync =>
-  new DatabaseSync(fileURLToPath(new URL(`../../${FIXTURE_DIR}/${databaseFile(name)}`, import.meta.url)), {
-    readOnly,
-    timeout: BUSY_TIMEOUT_MS,
-  });
-
-const storedPurgeSchedule = (name: string): unknown => {
-  const database = openDatabase(name, true);
-  const row = database
-    .prepare("SELECT schedule FROM _emdash_cron_tasks WHERE plugin_id = ? AND task_name = ?")
-    .get(PURGE_TASK.plugin, PURGE_TASK.task);
-  database.close();
-  return row;
-};
+const storedPurgeSchedule = (name: string): unknown =>
+  withFixtureDatabase(name, true, (database) =>
+    database
+      .prepare("SELECT schedule FROM _emdash_cron_tasks WHERE plugin_id = ? AND task_name = ?")
+      .get(PURGE_TASK.plugin, PURGE_TASK.task),
+  );
 
 export const storePurgeSchedule = (name: string, schedule: string): void => {
-  const database = openDatabase(name, false);
-  const { changes } = database
-    .prepare("UPDATE _emdash_cron_tasks SET schedule = ? WHERE plugin_id = ? AND task_name = ?")
-    .run(schedule, PURGE_TASK.plugin, PURGE_TASK.task);
-  database.close();
+  const { changes } = withFixtureDatabase(name, false, (database) =>
+    database
+      .prepare("UPDATE _emdash_cron_tasks SET schedule = ? WHERE plugin_id = ? AND task_name = ?")
+      .run(schedule, PURGE_TASK.plugin, PURGE_TASK.task),
+  );
   expect(changes).toBe(1);
 };
 

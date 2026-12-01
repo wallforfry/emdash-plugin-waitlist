@@ -1,4 +1,4 @@
-import type { WaitlistOptions } from "../options.js";
+import type { Settings } from "../core/settings.js";
 import { en } from "./en.js";
 import { fr } from "./fr.js";
 import type { Messages } from "./keys.js";
@@ -7,7 +7,7 @@ export { MESSAGE_KEYS } from "./keys.js";
 export type { MessageKey, Messages } from "./keys.js";
 
 /** Bundled copy for the locale (English when unknown), with per-key overrides on top. */
-export const resolveMessages = (locale: string, overrides: WaitlistOptions["messages"]): Messages =>
+export const resolveMessages = (locale: string, overrides: Settings["messages"] | undefined): Messages =>
   locale === "fr" ? { ...fr, ...overrides?.fr } : { ...en, ...overrides?.en };
 
 /** Replaces `{name}` with its value; unknown placeholders stay untouched. */

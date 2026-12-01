@@ -1,4 +1,16 @@
 {
   "version": "1",
-  "settings": { "title": "Fixture" }
+  "settings": { "title": "Fixture" },
+  "collections": [
+    {
+      "slug": "pages",
+      "label": "Pages",
+      "labelSingular": "Page",
+      "supports": [],
+      "fields": [
+        { "slug": "title", "label": "Title", "type": "string", "required": true },
+        { "slug": "content", "label": "Content", "type": "portableText" }
+      ]
+    }
+  ]
 }

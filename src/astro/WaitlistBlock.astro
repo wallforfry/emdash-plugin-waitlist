@@ -1,0 +1,10 @@
+---
+import { formBlockProps } from "../core/form-block.js";
+import WaitlistForm from "./WaitlistForm.astro";
+
+type Props = { node: Readonly<Record<string, unknown>> };
+
+const props = formBlockProps(Astro.props.node);
+---
+
+<WaitlistForm {...props} />

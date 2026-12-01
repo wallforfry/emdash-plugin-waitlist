@@ -1,21 +1,22 @@
 ---
-import { options } from "virtual:emdash-plugin-waitlist/config";
-import { FORM_ANCHOR, formModel } from "./form-model.js";
+import { formModel } from "./form-model.js";
+import { currentPageSettings } from "./settings.js";
 
-type Props = { locale?: string; returnTo?: string; class?: string };
+type Props = { locale?: string; returnTo?: string; anchor?: string; class?: string };
 
-const { locale, returnTo, class: className } = Astro.props;
+const { locale, returnTo, anchor, class: className } = Astro.props;
 const model = formModel({
-  options,
+  settings: await currentPageSettings(Astro.url),
   url: Astro.url,
   ...(locale === undefined ? {} : { locale }),
   ...(returnTo === undefined ? {} : { returnTo }),
+  ...(anchor === undefined ? {} : { anchor }),
 });
 const { feedback, turnstile } = model;
 const invalidField = feedback !== null && !feedback.ok ? feedback.field : null;
 ---
 
-<div id={FORM_ANCHOR} class:list={["waitlist", className]} lang={model.lang}>
+<div id={model.anchor} class:list={["waitlist", className]} lang={model.lang}>
   {
     feedback?.ok ? (
       <p class="waitlist-success" role="status">
@@ -57,6 +58,7 @@ const invalidField = feedback !== null && !feedback.ok ? feedback.field : null;
         </label>
         <input type="hidden" name={model.fields.locale} value={model.lang} />
         <input type="hidden" name={model.fields.returnTo} value={model.returnTo} />
+        <input type="hidden" name={model.fields.anchor} value={model.anchor} />
         <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
           <label>
             Leave empty

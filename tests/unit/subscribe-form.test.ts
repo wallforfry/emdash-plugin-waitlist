@@ -24,7 +24,7 @@ describe("parseSubscribeForm", () => {
   test("accepts a complete form", () =>
     expect(parseSubscribeForm(form({ ...valid, locale: "fr", returnTo: "/fr/#w" }), config)).toEqual({
       ok: true,
-      request: { email: "a@b.fr", locale: "fr", returnTo: "/fr/#w", turnstileToken: null },
+      request: { email: "a@b.fr", locale: "fr", returnTo: "/fr/#w", anchor: "waitlist", turnstileToken: null },
     }));
   test("normalises the address", () =>
     expect(parseSubscribeForm(form({ ...valid, email: " A@B.FR " }), config)).toMatchObject({
@@ -37,6 +37,7 @@ describe("parseSubscribeForm", () => {
       field: "email",
       returnTo: "/",
       locale: "fr",
+      anchor: "waitlist",
     }));
   test("missing consent", () =>
     expect(parseSubscribeForm(form({ email: "a@b.fr" }), config)).toEqual({
@@ -44,6 +45,7 @@ describe("parseSubscribeForm", () => {
       field: "consent",
       returnTo: "/",
       locale: "en",
+      anchor: "waitlist",
     }));
   test("consent must be exactly on", () =>
     expect(parseSubscribeForm(form({ email: "a@b.fr", consent: "yes" }), config)).toMatchObject({
@@ -69,6 +71,17 @@ describe("parseSubscribeForm", () => {
       ok: false,
       field: "bot",
     }));
+  test("carries the sanitised form anchor, so the redirect names the submitted form", () => {
+    expect(parseSubscribeForm(form({ ...valid, wl_form: "waitlist-abc" }), config)).toMatchObject({
+      ok: true,
+      request: { anchor: "waitlist-abc" },
+    });
+    expect(parseSubscribeForm(form({ email: "x", wl_form: "w<l>" }), config)).toMatchObject({
+      ok: false,
+      field: "email",
+      anchor: "wl",
+    });
+  });
   test("empty form reports the email first", () =>
     expect(parseSubscribeForm([], config)).toMatchObject({ ok: false, field: "email" }));
 });

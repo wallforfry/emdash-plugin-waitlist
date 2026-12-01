@@ -2,9 +2,10 @@
 import { options } from "virtual:emdash-plugin-waitlist/config";
 import LinkPage from "../LinkPage.astro";
 import { linkPageModel, PAGE_HEADERS } from "../page-models.js";
+import { currentPageSettings } from "../settings.js";
 
 Object.entries(PAGE_HEADERS).forEach(([name, value]) => Astro.response.headers.set(name, value));
-const model = linkPageModel("unsubscribe", Astro.url.searchParams, options);
+const model = linkPageModel("unsubscribe", Astro.url.searchParams, await currentPageSettings(Astro.url), options);
 ---
 
 <LinkPage model={model} />

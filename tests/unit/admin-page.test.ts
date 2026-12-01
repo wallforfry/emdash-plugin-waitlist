@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { subscribe } from "../../src/core/subscribers.js";
 import { subscriberId, verifyExport } from "../../src/core/tokens.js";
 import { formatMessage, resolveMessages } from "../../src/messages/index.js";
-import { resolveOptions } from "../../src/options.js";
 import { handleAdmin, type AdminDeps } from "../../src/plugin/admin.js";
-import { readInteraction } from "../../src/plugin/admin-page.js";
+import { readInteraction, renderUnavailableAdminPage } from "../../src/plugin/admin-page.js";
 import { policyOf } from "../../src/plugin/policy.js";
 import { memoryStore } from "./memory-store.js";
+import { settingsOf } from "./settings-fixture.js";
 
 class InvalidCursorError extends Error {
   constructor(cursor: string) {
@@ -21,8 +21,8 @@ const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 const ENDPOINT = "https://example.test/_emdash/api/plugins/waitlist/export-download";
-const OPTIONS = resolveOptions({ siteName: "Acme" });
-const POLICY = policyOf(OPTIONS, SECRET);
+const SETTINGS = settingsOf();
+const POLICY = policyOf(SETTINGS, SECRET);
 const MESSAGES = resolveMessages("en", undefined);
 
 let store: ReturnType<typeof memoryStore>;
@@ -33,7 +33,9 @@ beforeEach(() => {
 const deps = (now = T0): AdminDeps => ({
   store,
   policy: POLICY,
-  pendingTtlDays: OPTIONS.pendingTtlDays,
+  pendingTtlDays: SETTINGS.pendingTtlDays,
+  turnstileWithoutSecret: false,
+  turnstileSecretUnreadable: false,
   messages: MESSAGES,
   now,
   downloadEndpoint: ENDPOINT,
@@ -107,6 +109,27 @@ describe("handleAdmin", () => {
     expect(validateBlockResponse(await handleAdmin(deps(), input), {}).errors).toEqual([]);
   });
 
+  test("the Turnstile warning and the unavailable page pass EmDash's Block Kit validation", async () => {
+    const warned = await handleAdmin({ ...deps(), turnstileWithoutSecret: true }, { type: "page_load", page: "/" });
+    expect(blockOf(warned, "banner")).toEqual({
+      type: "banner",
+      variant: "alert",
+      description: MESSAGES["admin.turnstileWithoutSecret"],
+    });
+    expect(validateBlockResponse(warned, {}).errors).toEqual([]);
+    expect(validateBlockResponse(renderUnavailableAdminPage(MESSAGES, "WAITLIST_SECRET is required"), {}).errors).toEqual([]);
+  });
+
+  test("an undecryptable Turnstile secret shows an error banner that passes validation", async () => {
+    const response = await handleAdmin({ ...deps(), turnstileSecretUnreadable: true }, { type: "page_load", page: "/" });
+    expect(blockOf(response, "banner")).toMatchObject({ variant: "error", title: MESSAGES["admin.signupsRefused"] });
+    expect(validateBlockResponse(response, {}).errors).toEqual([]);
+  });
+
+  test("no banner shows while Turnstile is configured consistently", async () =>
+    expect(blocksOf(await handleAdmin(deps(), { type: "page_load", page: "/" })).map((block) => block["type"])).not.toContain(
+      "banner",
+    ));
 
   test("the header carries the title and the stats render the counts", async () => {
     await seed(3, 2);
