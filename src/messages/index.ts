@@ -21,6 +21,13 @@ export const resolveMessages = (locale: string, overrides: MessageOverrides): Me
   ...(Object.hasOwn(overrides, locale) ? overrides[locale] : {}),
 });
 
+/**
+ * The language visitors actually read for a site language, for `lang` attributes and the Turnstile widget: the
+ * language itself when it has bundled copy or texts of its own, else English, whose copy is shown instead.
+ */
+export const shownLocale = (locale: string, overrides: MessageOverrides): string =>
+  bundledLocale(locale) !== undefined || Object.keys(overrides[locale] ?? {}).length > 0 ? locale : "en";
+
 /** Replaces `{name}` with its value; unknown placeholders stay untouched. */
 export const formatMessage = (
   template: string,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { en } from "../../src/messages/en.js";
 import { fr } from "../../src/messages/fr.js";
-import { MESSAGE_KEYS, formatMessage, resolveMessages } from "../../src/messages/index.js";
+import { MESSAGE_KEYS, formatMessage, resolveMessages, shownLocale } from "../../src/messages/index.js";
 
 describe("bundled copy", () => {
   test("en defines every key", () => expect(Object.keys(en).sort()).toEqual([...MESSAGE_KEYS].sort()));
@@ -38,6 +38,15 @@ describe("resolveMessages", () => {
     const messages = resolveMessages("de", { de: { "form.submit": "Los" } });
     expect([messages["form.submit"], messages["form.success"]]).toEqual(["Los", en["form.success"]]);
   });
+});
+
+describe("shownLocale", () => {
+  test.each([
+    ["fr", {}, "fr"],
+    ["fr-CA", {}, "fr-CA"],
+    ["de", {}, "en"],
+    ["de", { de: { "form.submit": "Los" } }, "de"],
+  ])("%s with %j is shown as %s", (locale, overrides, shown) => expect(shownLocale(locale, overrides)).toBe(shown));
 });
 
 describe("formatMessage", () => {

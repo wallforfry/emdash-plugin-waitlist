@@ -4,7 +4,7 @@ import { ROUTE_PREFIX } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
 import type { Settings } from "../core/settings.js";
 import { safeReturnPath, SUBSCRIBE_FIELDS } from "../core/subscribe-form.js";
-import { formatMessage, resolveMessages } from "../messages/index.js";
+import { formatMessage, resolveMessages, shownLocale } from "../messages/index.js";
 
 export const TURNSTILE_SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js";
 
@@ -26,6 +26,9 @@ export type FormFeedback = Readonly<{ ok: true; text: string } | { ok: false; fi
 export type FormModel = Readonly<{
   /** Id of the element the form sits under, so the redirect lands back on it. */
   anchor: string;
+  /** The site language the form posts, so the e-mail and the pages follow it. */
+  locale: string;
+  /** The language of the text shown, English for a site language with no texts yet. */
   lang: string;
   action: string;
   fields: typeof SUBSCRIBE_FIELDS;
@@ -59,11 +62,13 @@ const returnPath = (url: URL, anchor: string, requested: string | undefined): st
 
 export const formModel = ({ settings, url, locale, returnTo, anchor: requested }: FormInput): FormModel => {
   const anchor = formAnchor(requested);
-  const lang = servedLocale(locale, settings);
-  const messages = resolveMessages(lang, settings.messages);
+  const served = servedLocale(locale, settings);
+  const lang = shownLocale(served, settings.messages);
+  const messages = resolveMessages(served, settings.messages);
   const outcome = readFeedback(url.searchParams, anchor);
   return {
     anchor,
+    locale: served,
     lang,
     action: `${ROUTE_PREFIX}/subscribe`,
     fields: SUBSCRIBE_FIELDS,

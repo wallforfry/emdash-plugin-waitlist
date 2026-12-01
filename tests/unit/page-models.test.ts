@@ -102,6 +102,17 @@ describe("donePageModel", () => {
 describe("formModel", () => {
   const url = new URL("https://acme.test/fr/pricing?waitlist=error&field=email");
 
+  test("a site language without texts posts its own locale, yet tags the form and Turnstile with the English shown", () => {
+    const german = settingsOf({ turnstileSiteKey: "k" }, true, { locales: ["en", "de"], defaultLocale: "en" });
+    const model = formModel({ settings: german, url, locale: "de" });
+    expect([model.locale, model.lang, model.turnstile?.language]).toEqual(["de", "en", "en"]);
+  });
+
+  test("a site language with texts of its own is tagged as itself", () => {
+    const german = settingsOf({ "messages.de": { "form.submit": "Los" } }, false, { locales: ["en", "de"], defaultLocale: "en" });
+    expect(formModel({ settings: german, url, locale: "de" }).lang).toBe("de");
+  });
+
   test("posts to the subscribe route with the parser's field names", () => {
     const model = formModel({ settings, url: new URL("https://acme.test/") });
     expect(model.action).toBe("/_emdash/api/plugins/waitlist/subscribe");
