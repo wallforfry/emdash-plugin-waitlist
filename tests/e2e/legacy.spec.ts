@@ -4,7 +4,7 @@ import { hashConfirmToken, subscriberId, unsubscribeToken } from "../../src/core
 import { PORTS, WAITLIST_TEST_SECRET } from "./fixture-env.js";
 import { insertPluginDocument, pluginDocument } from "./fixture-database.js";
 import { postForm, ROUTES, subscribeForm } from "./helpers.js";
-import { startLegacyServer } from "./legacy-server.js";
+import { LEGACY_STARTUP_TIMEOUT_MS, startLegacyServer } from "./legacy-server.js";
 
 /**
  * A database as 0.1 left it: one confirmed subscriber, keyed and linked with `WAITLIST_SECRET`, and no stored secret,
@@ -43,8 +43,8 @@ const onLegacyServer = async (
   }
 };
 
-// Each test boots a dev server and makes its first plugin request, so the default 30 s budget would not fit.
-test.beforeEach(() => test.slow());
+/** Room for `LEGACY_STARTUP_TIMEOUT_MS`, then the first plugin request and the shutdown. */
+test.describe.configure({ timeout: LEGACY_STARTUP_TIMEOUT_MS + 60_000 });
 
 test("a link 0.1 mailed unsubscribes on the first request after the upgrade, and the seed becomes the secret", async ({
   playwright,

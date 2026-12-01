@@ -7,7 +7,8 @@ import { databaseFile, FIXTURE_DIR, fixtureServerEnv } from "./fixture-env.js";
 import { fixtureDatabasePath } from "./fixture-database.js";
 
 const run = promisify(execFile);
-const STARTUP_TIMEOUT_MS = 120_000;
+/** As long as Playwright waits for its own web servers. */
+export const LEGACY_STARTUP_TIMEOUT_MS = 120_000;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
 export type LegacyServerInput = Readonly<{
@@ -59,7 +60,7 @@ export const startLegacyServer = async ({ port, database, secretSeed, prepare }:
   };
 
   try {
-    await expect.poll(() => responds(baseURL), { timeout: STARTUP_TIMEOUT_MS }).toBe(true);
+    await expect.poll(() => responds(baseURL), { timeout: LEGACY_STARTUP_TIMEOUT_MS }).toBe(true);
     const setup = await request.newContext({ baseURL });
     const finished = await setup.get("/_emdash/api/setup/dev-bypass?redirect=/");
     await setup.dispose();
