@@ -1,14 +1,12 @@
 import { defineConfig, devices } from "@playwright/test";
 import {
   databaseFile,
-  ENCRYPTION_TEST_KEY,
   FIXTURE_DIR,
+  fixtureServerEnv,
   PORTS,
   SERVERS,
   TURNSTILE_REJECTED_TOKEN,
   TURNSTILE_TEST,
-  TURNSTILE_VERIFY_URL,
-  WAITLIST_TEST_SECRET,
   type FixtureServer,
 } from "./tests/e2e/fixture-env.js";
 
@@ -20,30 +18,21 @@ const turnstileStub = {
   reuseExistingServer: false,
 };
 
-/**
- * `--ignore-lock` keeps `astro dev` in the foreground and lets several servers share the fixture directory. An empty
- * `WAITLIST_SECRET` overrides one inherited from the shell, which the plugin would otherwise adopt.
- */
-const fixtureServer = ({ port, database, secretSeed }: FixtureServer) => {
-  const file = databaseFile(database);
+/** `--ignore-lock` keeps `astro dev` in the foreground and lets several servers share the fixture directory. */
+const fixtureServer = (server: FixtureServer) => {
+  const file = databaseFile(server.database);
   return {
     command: [
       "mkdir -p data",
       `rm -f ${file} ${file}-*`,
       `pnpm exec emdash seed seed/seed.json --database ./${file}`,
-      `pnpm exec astro dev --ignore-lock --port ${port}`,
+      `pnpm exec astro dev --ignore-lock --port ${server.port}`,
     ].join(" && "),
     cwd: FIXTURE_DIR,
-    port,
+    port: server.port,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: {
-      DATABASE_URL: `file:./${file}`,
-      EMDASH_SITE_URL: `http://localhost:${port}`,
-      EMDASH_ENCRYPTION_KEY: ENCRYPTION_TEST_KEY,
-      WAITLIST_SECRET: secretSeed ? WAITLIST_TEST_SECRET : "",
-      WAITLIST_TURNSTILE_VERIFY_URL: TURNSTILE_VERIFY_URL,
-    },
+    env: fixtureServerEnv(server),
   };
 };
 
@@ -56,7 +45,13 @@ const browser = (port: number) => ({
   launchOptions: offline,
 });
 
-const OWN_SERVER_SPECS = [/no-js\.spec\.ts$/, /purge-drift\.spec\.ts$/, /settings\.spec\.ts$/, /fresh-secret\.spec\.ts$/];
+const OWN_SERVER_SPECS = [
+  /no-js\.spec\.ts$/,
+  /purge-drift\.spec\.ts$/,
+  /settings\.spec\.ts$/,
+  /fresh-secret\.spec\.ts$/,
+  /legacy\.spec\.ts$/,
+];
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -88,6 +83,8 @@ export default defineConfig({
       use: browser(SERVERS.settings.port),
     },
     { name: "fresh-secret", testMatch: /fresh-secret\.spec\.ts$/, use: browser(SERVERS.freshSecret.port) },
+    /** Each test starts its own server, on a database it prepared beforehand (`legacy-server.ts`). */
+    { name: "legacy", testMatch: /legacy\.spec\.ts$/, fullyParallel: false, workers: 1 },
   ],
   webServer: [turnstileStub, ...Object.values(SERVERS).map(fixtureServer)],
 });

@@ -6,6 +6,8 @@ export const PORTS = {
   purgeDrift: 4503,
   settings: 4504,
   freshSecret: 4505,
+  migration: 4506,
+  lostSeed: 4507,
 } as const;
 
 /** The 0.1 seed, which every server but `freshSecret` starts with and therefore stores as its secret. */
@@ -55,3 +57,15 @@ export const SERVERS = {
   /** No seed and no subscribers, so the plugin generates its secret. */
   freshSecret: { port: PORTS.freshSecret, database: "e2e-fresh-secret", turnstile: false, secretSeed: false },
 } as const satisfies Readonly<Record<string, FixtureServer>>;
+
+/**
+ * What every fixture server is started with. An empty `WAITLIST_SECRET` overrides one inherited from the shell, which
+ * the plugin would otherwise adopt.
+ */
+export const fixtureServerEnv = ({ port, database, secretSeed }: Omit<FixtureServer, "turnstile">) => ({
+  DATABASE_URL: `file:./${databaseFile(database)}`,
+  EMDASH_SITE_URL: `http://localhost:${port}`,
+  EMDASH_ENCRYPTION_KEY: ENCRYPTION_TEST_KEY,
+  WAITLIST_SECRET: secretSeed ? WAITLIST_TEST_SECRET : "",
+  WAITLIST_TURNSTILE_VERIFY_URL: TURNSTILE_VERIFY_URL,
+});
