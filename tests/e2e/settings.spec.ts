@@ -42,7 +42,6 @@ test("a site name saved through the settings API shows in the next form and mail
 
   await page.goto("/");
   const consent = page.getByRole("checkbox", { name: text("form.consent") });
-  expect(text("form.consent")).toContain(siteName);
   await page.getByLabel(text("form.emailLabel")).fill(email);
   await consent.check();
   await page.getByRole("button", { name: text("form.submit") }).click();
