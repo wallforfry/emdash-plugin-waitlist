@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto";
-import type { PluginContext } from "emdash";
 import type { ConditionalWriteResult } from "../core/store.js";
 
 export const MIN_SECRET_LENGTH = 32;
@@ -54,21 +53,38 @@ export const signingSecret = async (deps: SecretDeps): Promise<SecretOutcome> =>
 
 export const randomSecret = (): string => randomBytes(32).toString("base64url");
 
-// Module state: the secret never changes once stored, so the first success is kept for the process.
-let cached: SecretOutcome | null = null;
+export type SecretContext = Readonly<{
+  storage: Readonly<
+    Record<
+      string,
+      (MetaStore & Readonly<{ query: (options: { limit: number }) => Promise<Readonly<{ items: readonly unknown[] }>> }>) | undefined
+    >
+  >;
+}>;
 
-export const secretFromContext = async (ctx: PluginContext): Promise<SecretOutcome> => {
-  if (cached !== null) return cached;
-  const meta = ctx.storage["meta"];
-  const subscribers = ctx.storage["subscribers"];
-  if (meta === undefined || subscribers === undefined) throw new Error("The waitlist storage collections are not registered");
-  const outcome = await signingSecret({
-    meta,
-    subscribersExist: async () => (await subscribers.count()) > 0,
-    // TODO(0.3): remove the 0.1 seed
-    seed: process.env["WAITLIST_SECRET"],
-    random: randomSecret,
-  });
-  if (outcome.ok) cached = outcome;
-  return outcome;
+export type SecretSource = (ctx: SecretContext) => Promise<SecretOutcome>;
+
+/** The secret never changes once stored, so the first success is kept; a refusal is never cached. */
+export const createSecretSource = (): SecretSource => {
+  let cached: SecretOutcome | null = null;
+  return async (ctx) => {
+    if (cached !== null) return cached;
+    const meta = ctx.storage["meta"];
+    const subscribers = ctx.storage["subscribers"];
+    if (meta === undefined || subscribers === undefined) {
+      throw new Error("The waitlist storage collections are not registered");
+    }
+    const outcome = await signingSecret({
+      meta,
+      subscribersExist: async () => (await subscribers.query({ limit: 1 })).items.length > 0,
+      // TODO(0.3): remove the 0.1 seed
+      seed: process.env["WAITLIST_SECRET"],
+      random: randomSecret,
+    });
+    if (outcome.ok) cached = outcome;
+    return outcome;
+  };
 };
+
+/** One per process, shared by the hooks and the routes. */
+export const secretFromContext = createSecretSource();

@@ -1,5 +1,5 @@
-import { describe, expect, test } from "vitest";
-import { signingSecret, type MetaStore, type SecretDeps } from "../../src/plugin/secret.js";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { createSecretSource, signingSecret, type MetaStore, type SecretDeps } from "../../src/plugin/secret.js";
 
 const SEED = "seed".repeat(8);
 const STORED = "stored".repeat(6);
@@ -60,5 +60,60 @@ describe("signingSecret", () => {
   test("a conflicting insert returns the other writer's value", async () => {
     const other = "o".repeat(43);
     expect(await signingSecret(deps(metaStore(null, other)))).toEqual({ ok: true, secret: other });
+  });
+});
+
+const fakeContext = (withSubscribers: boolean, collections: readonly string[] = ["meta", "subscribers"]) => {
+  const rows = new Map<string, unknown>();
+  const calls = { get: 0, query: 0 };
+  const meta = {
+    get: async (id: string) => {
+      calls.get += 1;
+      return rows.get(id) ?? null;
+    },
+    compareAndSet: async (id: string, _expected: null, data: unknown) => {
+      rows.set(id, data);
+      return { applied: true, revision: "1" };
+    },
+  };
+  const subscribers = {
+    query: async () => {
+      calls.query += 1;
+      return { items: withSubscribers ? [{ id: "a", data: {} }] : [] };
+    },
+  };
+  const all = { meta: { ...meta, query: subscribers.query }, subscribers: { ...meta, query: subscribers.query } };
+  const storage = Object.fromEntries(collections.flatMap((name) => (name === "meta" || name === "subscribers" ? [[name, all[name]]] : [])));
+  return { ctx: { storage }, calls };
+};
+
+describe("secretFromContext", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  test("a refusal reads storage every time and is never cached", async () => {
+    vi.stubEnv("WAITLIST_SECRET", "");
+    const source = createSecretSource();
+    const { ctx, calls } = fakeContext(true);
+    const first = await source(ctx);
+    const second = await source(ctx);
+    expect(first.ok).toBe(false);
+    expect(second).toEqual(first);
+    expect(calls).toEqual({ get: 2, query: 2 });
+  });
+
+  test("the first success is served from the cache without touching storage", async () => {
+    vi.stubEnv("WAITLIST_SECRET", SEED);
+    const source = createSecretSource();
+    const { ctx, calls } = fakeContext(true);
+    expect(await source(ctx)).toEqual({ ok: true, secret: SEED });
+    const reads = { ...calls };
+    expect(await source(ctx)).toEqual({ ok: true, secret: SEED });
+    expect(calls).toEqual(reads);
+  });
+
+  test("a missing collection throws", async () => {
+    const source = createSecretSource();
+    const { ctx } = fakeContext(false, ["subscribers"]);
+    await expect(source(ctx)).rejects.toThrow("not registered");
   });
 });

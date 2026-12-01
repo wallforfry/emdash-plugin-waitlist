@@ -155,7 +155,8 @@ describe("the signing secret on SQLite", () => {
     const call = () =>
       signingSecret({ meta, subscribersExist: async () => false, seed: undefined, random: randomSecret });
     const [a, b] = await Promise.all([call(), call()]);
-    expect(a.ok && b.ok && a.secret === b.secret).toBe(true);
+    expect(a).toEqual(b);
+    expect(a.ok).toBe(true);
     expect(await meta.get("secret")).toEqual({ value: a.ok ? a.secret : null });
   });
 });
