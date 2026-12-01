@@ -55,12 +55,12 @@ const configuredSecret = (outcome: SecretOutcome): string => {
 const absoluteUrl = (ctx: RouteContext, path: string): string =>
   ctx.site.url === "" ? new URL(path, ctx.request.url).href : ctx.url(path);
 
-type Wiring = Readonly<{ options: BuildOptions; secretOf: SecretSource }>;
+type Wiring = Readonly<{ options: BuildOptions; secrets: SecretSource }>;
 
-const linkDeps = async ({ options, secretOf }: Wiring, ctx: RouteContext): Promise<LinkDeps> => ({
+const linkDeps = async ({ options, secrets }: Wiring, ctx: RouteContext): Promise<LinkDeps> => ({
   settings: (await loadSettings(ctx)).settings,
   basePath: options.basePath,
-  secret: await secretOf(ctx),
+  secret: await secrets.signing(ctx),
   store: storeOf(ctx),
   now: new Date(),
   log: errorLog(ctx),
@@ -81,7 +81,7 @@ const publicRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
           {
             settings,
             basePath: wiring.options.basePath,
-            secret: await wiring.secretOf(ctx),
+            secret: await wiring.secrets.signing(ctx),
             turnstileSecret,
             store: storeOf(ctx),
             mailer: ctx.email,
@@ -117,7 +117,7 @@ const publicRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
     request: { body: "none" },
     response: "raw",
     handler: async (ctx) => {
-      const secret = await wiring.secretOf(ctx);
+      const secret = await wiring.secrets.stored(ctx);
       if (!secret.ok) {
         ctx.log.error(`Waitlist export refused: ${secret.reason}`);
         return pluginResponse({ status: 503 });
@@ -138,7 +138,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
       csvResponse(
         await exportCsv({
           store: storeOf(ctx),
-          secret: configuredSecret(await wiring.secretOf(ctx)),
+          secret: configuredSecret(await wiring.secrets.stored(ctx)),
           siteUrl: ctx.site.url,
           basePath: wiring.options.basePath,
         }),
@@ -149,7 +149,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
     request: { body: "json" },
     handler: async (ctx) => {
       const { settings } = await loadSettings(ctx);
-      const policy = policyOf(settings, configuredSecret(await wiring.secretOf(ctx)));
+      const policy = policyOf(settings, configuredSecret(await wiring.secrets.signing(ctx)));
       const outcome = await handleImport({ store: storeOf(ctx), policy, locales: settings.locales }, ctx.input);
       if (!outcome.ok) throw new PluginRouteError("VALIDATION_ERROR", "Invalid import body", 400, { issues: outcome.issues });
       return { imported: outcome.imported, skipped: outcome.skipped };
@@ -172,7 +172,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
       await ensurePurgeScheduled(ctx, settings.purgeSchedule);
       const messages = resolveMessages(settings.defaultLocale, settings.messages);
       if (isTextsPage(ctx.input)) return handleTexts({ settings: ctx.settings, current: settings, messages }, ctx.input);
-      const secret = await wiring.secretOf(ctx);
+      const secret = await wiring.secrets.signing(ctx);
       if (!secret.ok) return renderUnavailableAdminPage(messages, secret.reason);
       return handleAdmin(
         {
@@ -191,7 +191,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
   }),
 });
 
-export const createRoutes = (options: BuildOptions, secretOf: SecretSource): Record<string, PluginRoute> => {
-  const wiring = { options, secretOf };
+export const createRoutes = (options: BuildOptions, secrets: SecretSource): Record<string, PluginRoute> => {
+  const wiring = { options, secrets };
   return { ...publicRoutes(wiring), ...privateRoutes(wiring) };
 };

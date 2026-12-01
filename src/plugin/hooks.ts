@@ -42,12 +42,12 @@ export const ensurePurgeScheduled = createPurgeScheduler();
 const schedulePurge = async (_event: unknown, ctx: PluginContext) =>
   ensurePurgeScheduled(ctx, (await loadSettings(ctx)).settings.purgeSchedule);
 
-export const createHooks = (secretOf: SecretSource): PluginHooks => ({
+export const createHooks = (secrets: SecretSource): PluginHooks => ({
   "plugin:install": schedulePurge,
   "plugin:activate": schedulePurge,
   cron: async (event, ctx) => {
     if (event.name !== PURGE_TASK) return;
-    const secret = await secretOf(ctx);
+    const secret = await secrets.signing(ctx);
     if (!secret.ok) {
       ctx.log.error(`Waitlist purge skipped: ${secret.reason}`);
       return;

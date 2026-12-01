@@ -135,6 +135,27 @@ describe("no signing secret for existing subscribers", () => {
     expect(await call("confirm", formInput({ token: "x" }))).toMatchObject({ status: 503 }));
 });
 
+describe("a GET on a fresh store", () => {
+  const storedSecret = () => site.request(null).storage["meta"]?.get("secret");
+
+  test("export-download answers 503 and stores no secret", async () => {
+    vi.stubEnv("WAITLIST_SECRET", "seed".repeat(8));
+    expect(await call("export-download", { e: "0", s: "x" })).toMatchObject({ status: 503 });
+    expect(await storedSecret()).toBeNull();
+  });
+
+  test("export throws UNAVAILABLE and stores no secret", async () => {
+    await expect(call("export", {})).rejects.toMatchObject({ code: "UNAVAILABLE", status: 503 });
+    expect(await storedSecret()).toBeNull();
+  });
+
+  test("the export works once the admin page has stored the secret", async () => {
+    await call("admin", { type: "page_load", page: "/" });
+    expect(await storedSecret()).toMatchObject({ value: expect.any(String) });
+    expect(await call("export", {})).toMatchObject({ status: 200 });
+  });
+});
+
 describe("the admin page", () => {
   test("warns when a Turnstile site key has no secret key", async () => {
     await site.settings.access.set("turnstileSiteKey", "site-key");

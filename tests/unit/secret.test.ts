@@ -84,7 +84,7 @@ const fakeContext = (withSubscribers: boolean, collections: readonly string[] = 
   };
   const all = { meta: { ...meta, query: subscribers.query }, subscribers: { ...meta, query: subscribers.query } };
   const storage = Object.fromEntries(collections.flatMap((name) => (name === "meta" || name === "subscribers" ? [[name, all[name]]] : [])));
-  return { ctx: { storage }, calls };
+  return { ctx: { storage }, calls, rows };
 };
 
 describe("secretFromContext", () => {
@@ -94,8 +94,8 @@ describe("secretFromContext", () => {
     vi.stubEnv("WAITLIST_SECRET", "");
     const source = createSecretSource();
     const { ctx, calls } = fakeContext(true);
-    const first = await source(ctx);
-    const second = await source(ctx);
+    const first = await source.signing(ctx);
+    const second = await source.signing(ctx);
     expect(first.ok).toBe(false);
     expect(second).toEqual(first);
     expect(calls).toEqual({ get: 2, query: 2 });
@@ -105,15 +105,32 @@ describe("secretFromContext", () => {
     vi.stubEnv("WAITLIST_SECRET", SEED);
     const source = createSecretSource();
     const { ctx, calls } = fakeContext(true);
-    expect(await source(ctx)).toEqual({ ok: true, secret: SEED });
+    expect(await source.signing(ctx)).toEqual({ ok: true, secret: SEED });
     const reads = { ...calls };
-    expect(await source(ctx)).toEqual({ ok: true, secret: SEED });
+    expect(await source.signing(ctx)).toEqual({ ok: true, secret: SEED });
     expect(calls).toEqual(reads);
   });
 
   test("a missing collection throws", async () => {
     const source = createSecretSource();
     const { ctx } = fakeContext(false, ["subscribers"]);
-    await expect(source(ctx)).rejects.toThrow("not registered");
+    await expect(source.signing(ctx)).rejects.toThrow("not registered");
+  });
+
+  test("the stored-only read never generates nor adopts a secret", async () => {
+    vi.stubEnv("WAITLIST_SECRET", SEED);
+    const source = createSecretSource();
+    const { ctx, rows } = fakeContext(false);
+    expect(await source.stored(ctx)).toEqual({ ok: false, reason: "No signing secret is stored yet" });
+    expect(rows.size).toBe(0);
+  });
+
+  test("the stored-only read returns the stored secret, and so does the next signing read", async () => {
+    const source = createSecretSource();
+    const { ctx, rows } = fakeContext(true);
+    rows.set("secret", { value: STORED });
+    expect(await source.stored(ctx)).toEqual({ ok: true, secret: STORED });
+    rows.clear();
+    expect(await source.signing(ctx)).toEqual({ ok: true, secret: STORED });
   });
 });

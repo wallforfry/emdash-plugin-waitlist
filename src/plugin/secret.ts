@@ -62,27 +62,48 @@ export type SecretContext = Readonly<{
   >;
 }>;
 
-export type SecretSource = (ctx: SecretContext) => Promise<SecretOutcome>;
+export type SecretReader = (ctx: SecretContext) => Promise<SecretOutcome>;
+
+/** `signing` stores a secret when none is, adopting the seed or generating one; `stored` never writes. */
+export type SecretSource = Readonly<{ signing: SecretReader; stored: SecretReader }>;
+
+const NOT_STORED: SecretOutcome = { ok: false, reason: "No signing secret is stored yet" };
+
+const collectionsOf = (ctx: SecretContext) => {
+  const meta = ctx.storage["meta"];
+  const subscribers = ctx.storage["subscribers"];
+  if (meta === undefined || subscribers === undefined) {
+    throw new Error("The waitlist storage collections are not registered");
+  }
+  return { meta, subscribers };
+};
 
 /** The secret never changes once stored, so the first success is kept; a refusal is never cached. */
 export const createSecretSource = (): SecretSource => {
   let cached: SecretOutcome | null = null;
-  return async (ctx) => {
-    if (cached !== null) return cached;
-    const meta = ctx.storage["meta"];
-    const subscribers = ctx.storage["subscribers"];
-    if (meta === undefined || subscribers === undefined) {
-      throw new Error("The waitlist storage collections are not registered");
-    }
-    const outcome = await signingSecret({
-      meta,
-      subscribersExist: async () => (await subscribers.query({ limit: 1 })).items.length > 0,
-      // TODO(0.3): remove the 0.1 seed
-      seed: process.env["WAITLIST_SECRET"],
-      random: randomSecret,
-    });
+  const keep = (outcome: SecretOutcome): SecretOutcome => {
     if (outcome.ok) cached = outcome;
     return outcome;
+  };
+  return {
+    signing: async (ctx) => {
+      if (cached !== null) return cached;
+      const { meta, subscribers } = collectionsOf(ctx);
+      return keep(
+        await signingSecret({
+          meta,
+          subscribersExist: async () => (await subscribers.query({ limit: 1 })).items.length > 0,
+          // TODO(0.3): remove the 0.1 seed
+          seed: process.env["WAITLIST_SECRET"],
+          random: randomSecret,
+        }),
+      );
+    },
+    stored: async (ctx) => {
+      if (cached !== null) return cached;
+      const stored = storedValue(await collectionsOf(ctx).meta.get(SECRET_ID));
+      return keep(stored === null ? NOT_STORED : adopted(stored));
+    },
   };
 };
 
