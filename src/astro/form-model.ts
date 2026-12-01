@@ -1,5 +1,5 @@
 import { MAX_EMAIL_LENGTH } from "../core/email-address.js";
-import { formAnchor, readFeedback, type FieldError } from "../core/feedback.js";
+import { DEFAULT_FORM_ANCHOR, formAnchor, readFeedback, type FieldError } from "../core/feedback.js";
 import { ROUTE_PREFIX } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
 import type { Locale, Settings } from "../core/settings.js";
@@ -50,6 +50,13 @@ export type FormInput = Readonly<{
   anchor?: string;
 }>;
 
+/** A named instance sends the visitor back to itself; the default one keeps a custom path untouched, as in 0.1. */
+const returnPath = (url: URL, anchor: string, requested: string | undefined): string => {
+  if (requested === undefined) return safeReturnPath(`${url.pathname}#${anchor}`);
+  const keptAsIs = anchor === DEFAULT_FORM_ANCHOR || requested.includes("#");
+  return safeReturnPath(keptAsIs ? requested : `${requested}#${anchor}`);
+};
+
 export const formModel = ({ settings, url, locale, returnTo, anchor: requested }: FormInput): FormModel => {
   const anchor = formAnchor(requested);
   const lang = servedLocale(locale, settings);
@@ -61,7 +68,7 @@ export const formModel = ({ settings, url, locale, returnTo, anchor: requested }
     action: `${ROUTE_PREFIX}/subscribe`,
     fields: SUBSCRIBE_FIELDS,
     maxEmailLength: MAX_EMAIL_LENGTH,
-    returnTo: safeReturnPath(returnTo ?? `${url.pathname}#${anchor}`),
+    returnTo: returnPath(url, anchor, returnTo),
     labels: {
       email: messages["form.emailLabel"],
       placeholder: messages["form.emailPlaceholder"],

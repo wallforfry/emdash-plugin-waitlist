@@ -25,8 +25,18 @@ describe("formModel anchor", () => {
     expect(model.returnTo).toBe("/pricing#waitlist-x");
   });
 
-  test("an explicit returnTo wins over the anchor", () =>
-    expect(formModel({ settings, url, anchor: "waitlist-abc", returnTo: "/thanks" }).returnTo).toBe("/thanks"));
+  test("an explicit returnTo without a fragment lands on the instance", () =>
+    expect(formModel({ settings, url, anchor: "waitlist-abc", returnTo: "/thanks?a=1" }).returnTo).toBe(
+      "/thanks?a=1#waitlist-abc",
+    ));
+
+  test("an explicit returnTo with a fragment is kept as is", () =>
+    expect(formModel({ settings, url, anchor: "waitlist-abc", returnTo: "/thanks#top" }).returnTo).toBe(
+      "/thanks#top",
+    ));
+
+  test("without an anchor, an explicit returnTo is kept as in 0.1", () =>
+    expect(formModel({ settings, url, returnTo: "/thanks" }).returnTo).toBe("/thanks"));
 
   test("two forms on one page: the feedback shows on the submitted one only", () => {
     const back = new URL("https://acme.test/pricing?waitlist=ok&wl_form=waitlist-abc");
