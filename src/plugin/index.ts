@@ -25,7 +25,7 @@ export const createPlugin = (input: unknown) => {
     admin: {
       settingsSchema: SETTINGS_SCHEMA,
       pages: [
-        { path: "/", label: "Waiting list", icon: "envelope" },
+        { path: "/", label: "Waitlist", icon: "envelope" },
         { path: TEXTS_PAGE, label: "Texts", icon: "text" },
       ],
       portableTextBlocks: [formBlock(i18n === null ? null : siteLanguages({ i18n, siteLocale: null }))],

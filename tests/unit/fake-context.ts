@@ -104,7 +104,8 @@ export const fakeSite = () => {
   const record = (level: string) => (message: string) => void lines.push({ level, message });
   const log: LogAccess = { debug: record("debug"), info: record("info"), warn: record("warn"), error: record("error") };
 
-  const request = (input: unknown, url = "https://acme.test/_emdash/api/plugins/waitlist/x"): RouteContext => ({
+  /** `uiLocale` is the admin language EmDash attests for a Block Kit request, `ctx.ui.locale`. */
+  const request = (input: unknown, url = "https://acme.test/_emdash/api/plugins/waitlist/x", uiLocale?: string): RouteContext => ({
     plugin: { id: "waitlist", version: "0.0.0" },
     storage,
     kv: fakeSettings().access,
@@ -116,6 +117,7 @@ export const fakeSite = () => {
     input,
     request: new Request(url),
     requestMeta: { ip: null, userAgent: null, referer: null, geo: null },
+    ...(uiLocale === undefined ? {} : { ui: { surface: "admin-page", locale: uiLocale, direction: "ltr" } }),
   });
 
   return { store, settings, mails, lines, request };

@@ -3,13 +3,13 @@ import { servedLocale } from "../core/locales.js";
 import type { Settings } from "../core/settings.js";
 import { validateTexts, type TextOverrides } from "../core/texts.js";
 import type { Messages } from "../messages/index.js";
-import type { Toast } from "./admin-page.js";
+import type { Toast } from "./admin/page.js";
 import { readTextsInteraction, refusalMessage, renderTextsPage, type TextsInteraction } from "./texts-page.js";
 
 export type TextsDeps = Readonly<{
   settings: Pick<SettingsAccess, "set" | "delete">;
   current: Settings;
-  /** The admin copy, in the site's default language. */
+  /** The admin copy, in the language of EmDash's admin. */
   messages: Messages;
 }>;
 

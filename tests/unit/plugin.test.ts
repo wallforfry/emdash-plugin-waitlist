@@ -21,7 +21,7 @@ describe("createPlugin", () => {
 
   test("labels the admin pages with static names, since no setting is read yet", () =>
     expect(plugin.admin.pages).toEqual([
-      { path: "/", label: "Waiting list", icon: "envelope" },
+      { path: "/", label: "Waitlist", icon: "envelope" },
       { path: "/texts", label: "Texts", icon: "text" },
     ]));
 

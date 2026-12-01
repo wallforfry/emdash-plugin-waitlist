@@ -9,10 +9,9 @@ import type { PluginFormData } from "emdash/plugin";
 import { ROUTE_PREFIX } from "../core/links.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { turnstileVerifyUrl } from "../core/turnstile.js";
-import { resolveMessages } from "../messages/index.js";
 import type { BuildOptions } from "../options.js";
-import { handleAdmin } from "./admin.js";
-import { renderUnavailableAdminPage } from "./admin-page.js";
+import { handleAdmin } from "./admin/handler.js";
+import { adminMessages } from "./admin/page.js";
 import { storeOf } from "./context.js";
 import { exportCsv, handleExportDownload, handleImport } from "./export-handlers.js";
 import { ensurePurgeScheduled } from "./hooks.js";
@@ -159,17 +158,14 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
     handler: async (ctx) => {
       const { settings, turnstileSecret } = await loadSettings(ctx);
       await ensurePurgeScheduled(ctx, settings.purgeSchedule);
-      const messages = resolveMessages(settings.defaultLocale, settings.messages);
+      const messages = adminMessages(ctx.ui?.locale);
       if (isTextsPage(ctx.input)) return handleTexts({ settings: ctx.settings, current: settings, messages }, ctx.input);
-      const secret = await wiring.secrets.signing(ctx);
-      if (!secret.ok) return renderUnavailableAdminPage(messages, secret.reason);
       return handleAdmin(
         {
+          settings,
+          turnstileSecret,
+          secret: await wiring.secrets.signing(ctx),
           store: storeOf(ctx),
-          policy: policyOf(settings, secret.secret),
-          pendingTtlDays: settings.pendingTtlDays,
-          turnstileWithoutSecret: settings.turnstileSiteKeyWithoutSecret,
-          turnstileSecretUnreadable: turnstileSecret.kind === "unreadable" && settings.turnstile !== false,
           messages,
           now: new Date(),
           downloadEndpoint: absoluteUrl(ctx, `${ROUTE_PREFIX}/export-download`),

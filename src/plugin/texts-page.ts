@@ -5,7 +5,7 @@ import { isLocaleTag } from "../core/locales.js";
 type Locale = string;
 import { isVisitorMessageKey, VISITOR_MESSAGE_KEYS, type TextOverrides, type TextsRefusal, type VisitorMessageKey } from "../core/texts.js";
 import { formatMessage, resolveMessages, type Messages } from "../messages/index.js";
-import type { Toast } from "./admin-page.js";
+import type { Toast } from "./admin/page.js";
 
 export const TEXTS_PAGE = "/texts";
 

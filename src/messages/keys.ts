@@ -22,6 +22,7 @@ export const MESSAGE_KEYS = [
   "done.invalid",
   "done.back",
   "admin.title",
+  "admin.tab.subscribers",
   "admin.confirmed",
   "admin.pending",
   "admin.purge",

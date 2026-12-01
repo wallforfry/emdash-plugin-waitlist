@@ -20,10 +20,10 @@ beforeEach(() => {
   routes = createRoutes({ basePath: "/waitlist" }, createSecretSource());
 });
 
-const call = (name: string, input: unknown): Promise<unknown> => {
+const call = (name: string, input: unknown, uiLocale?: string): Promise<unknown> => {
   const route = routes[name];
   if (route === undefined) throw new Error(`no route ${name}`);
-  return route.handler(site.request(input));
+  return route.handler(site.request(input, undefined, uiLocale));
 };
 
 const signUp = (email = "ada@example.test") =>
@@ -37,10 +37,21 @@ const locationOf = (response: unknown): unknown => {
   return Array.isArray(headers) ? headers.find(([name]) => name === "location")?.[1] : undefined;
 };
 
-const bannersOf = (response: unknown): readonly unknown[] => {
-  const blocks = property(response, "blocks");
-  return Array.isArray(blocks) ? blocks.filter((block) => property(block, "type") === "banner") : [];
+const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+
+/** The page's own blocks, then those of its tab panels. */
+const blocksOf = (response: unknown): readonly unknown[] => {
+  const top = listOf(property(response, "blocks"));
+  return [...top, ...top.flatMap((block) => listOf(property(block, "panels")).flatMap((panel) => listOf(property(panel, "blocks"))))];
 };
+
+const subscribersPanelOf = (response: unknown): readonly unknown[] => {
+  const tabs = listOf(property(response, "blocks")).find((block) => property(block, "type") === "tab");
+  return listOf(property(listOf(property(tabs, "panels"))[0], "blocks"));
+};
+
+const bannersOf = (response: unknown): readonly unknown[] =>
+  subscribersPanelOf(response).filter((block) => property(block, "type") === "banner");
 
 const confirmTokenOf = (text: string | undefined): string => {
   const match = /confirm\?t=([^&\s]+)/.exec(text ?? "");
@@ -122,7 +133,7 @@ describe("no signing secret for existing subscribers", () => {
     expect(site.mails).toEqual([]);
   });
 
-  test("the admin page shows the reason as an error banner", async () => {
+  test("the Subscribers tab shows the reason as an error banner", async () => {
     expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
       {
         type: "banner",
@@ -182,10 +193,9 @@ describe("the admin page", () => {
   });
 
   test("words the undecryptable Turnstile secret banner in the admin's language", async () => {
-    i18n.config = { locales: ["fr", "en"], defaultLocale: "fr" };
     await site.settings.access.set("turnstileSiteKey", "site-key");
     site.settings.fail("turnstileSecretKey");
-    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }, "fr"))).toEqual([
       {
         type: "banner",
         variant: "error",
@@ -200,11 +210,19 @@ describe("the admin page", () => {
     expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([]);
   });
 
-  test("follows the first configured language", async () => {
+  test.each([
+    ["fr", "Liste d'attente"],
+    ["fr-CA", "Liste d'attente"],
+    ["de", "Waitlist"],
+    [undefined, "Waitlist"],
+  ])("follows the admin language %s, never the site's", async (uiLocale, title) => {
     i18n.config = { locales: ["fr", "en"], defaultLocale: "fr" };
-    expect(property(await call("admin", { type: "page_load", page: "/" }), "blocks")).toContainEqual({
-      type: "header",
-      text: "Liste d'attente",
-    });
+    expect(blocksOf(await call("admin", { type: "page_load", page: "/" }, uiLocale))).toContainEqual({ type: "header", text: title });
+  });
+
+  test("opens on the Subscribers tab, its only tab", async () => {
+    const tabs = blocksOf(await call("admin", { type: "page_load", page: "/" })).find((block) => property(block, "type") === "tab");
+    expect(property(tabs, "default_tab")).toBe(0);
+    expect(listOf(property(tabs, "panels")).map((panel) => property(panel, "label"))).toEqual(["Subscribers"]);
   });
 });

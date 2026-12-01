@@ -36,6 +36,7 @@ export const fr: Messages = {
   "done.invalid": "Ce lien n'est pas valide. Utilisez celui du dernier e-mail reçu.",
   "done.back": "Retour au site",
   "admin.title": "Liste d'attente",
+  "admin.tab.subscribers": "Inscrits",
   "admin.confirmed": "Confirmés",
   "admin.pending": "En attente",
   "admin.purge": "Purger les inscriptions expirées en attente",

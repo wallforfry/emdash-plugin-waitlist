@@ -180,12 +180,12 @@ describe("saving texts", () => {
     expect(formBlockId(refused)).toBe(formBlockId(page));
   });
 
-  test("words a refusal in the site's default language", async () => {
+  test("words a refusal in the admin's language, not the site's", async () => {
     i18n.config = { locales: ["fr", "en"], defaultLocale: "fr" };
     const page = await admin(LOAD);
     const refused = await admin(formSubmit(formBlockId(page), { "email.body": "Bonjour {confirmUrl}" }));
     expect(property(property(refused, "toast"), "message")).toBe(
-      "Rien n'a été enregistré : « E-mail : corps » doit contenir {unsubscribeUrl}.",
+      'Nothing saved: "Mail: body" must contain {unsubscribeUrl}.',
     );
     expect(await site.settings.access.get("messages.fr")).toBeNull();
   });
@@ -240,9 +240,9 @@ describe("resetting a language", () => {
 });
 
 describe("the admin route", () => {
-  test("still renders the list for the main page", async () => {
+  test("still renders the tabbed page for the main page", async () => {
     const page = await admin({ type: "page_load", page: "/" });
-    expect(blocksOf(page).some((block) => property(block, "type") === "stats")).toBe(true);
+    expect(blocksOf(page).some((block) => property(block, "type") === "tab")).toBe(true);
     expect(formOf(page)).toBeUndefined();
   });
 });
