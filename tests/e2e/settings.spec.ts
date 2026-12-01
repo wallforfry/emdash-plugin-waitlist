@@ -115,7 +115,7 @@ test("German starts from the English texts, and a German translation reaches the
 
   await page.goto(HOME.de);
   await expect(page.getByRole("button", { name: copy("de")("form.submit") })).toBeVisible();
-  await expect(page.locator(".waitlist")).toHaveAttribute("lang", "de");
+  await expect(page.locator(".waitlist")).toHaveAttribute("lang", "en");
 
   await openAdminSession(page.request);
   await openTab(page, admin("admin.tab.texts"));
@@ -131,6 +131,7 @@ test("German starts from the English texts, and a German translation reaches the
 
   await page.goto(HOME.de);
   await expect(page.getByRole("button", { name: german })).toBeVisible();
+  await expect(page.locator(".waitlist")).toHaveAttribute("lang", "de");
   await expect(page.getByLabel(copy("en")("form.emailLabel"))).toBeVisible();
   await page.goto(HOME.en);
   await expect(page.getByRole("button", { name: copy("en")("form.submit") })).toBeVisible();
