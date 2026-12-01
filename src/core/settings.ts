@@ -25,6 +25,16 @@ const MESSAGES_PREFIX = "messages.";
 /** Where one language's stored texts live; any site language has one. */
 export const messagesKey = (locale: string): `messages.${string}` => `${MESSAGES_PREFIX}${locale}`;
 
+/**
+ * The languages whose stored texts are missing from the read, as named among keys that could not be read or were
+ * dropped as invalid. Writing one of their parts would overwrite texts nobody has seen.
+ */
+export const unreadableTextLocales = (keys: readonly string[]): readonly string[] =>
+  keys.flatMap((key) => {
+    const locale = key.startsWith(MESSAGES_PREFIX) ? key.slice(MESSAGES_PREFIX.length) : "";
+    return isLocaleTag(locale) ? [locale] : [];
+  });
+
 export type RawSettings = Readonly<Partial<Record<PlainSettingKey | `messages.${string}`, unknown>>>;
 
 /** The stored keys the reader takes for these languages. */
@@ -64,7 +74,7 @@ const CRON_FIELDS = 5;
 /** One rule per typed setting, shared by the reader and the admin form. */
 export const SETTING_SCHEMAS = {
   siteName: z.string().trim().min(1),
-  replyTo: z.string().refine((value) => normalizeEmail(value) !== null, "must be a valid e-mail address"),
+  replyTo: z.string().refine((value) => normalizeEmail(value) !== null, "must be a valid email address"),
   pendingTtlDays: z.number().int().min(PENDING_TTL_DAYS_RANGE.min).max(PENDING_TTL_DAYS_RANGE.max),
   purgeSchedule: z.string().refine((value) => value.trim().split(/\s+/).length === CRON_FIELDS, "must be a 5-field cron expression"),
   turnstileSiteKey: z.string().trim().min(1),

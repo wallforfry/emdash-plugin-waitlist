@@ -105,6 +105,13 @@ describe("the Settings tab", () => {
     expect(validateBlockResponse(saved, {}).errors).toEqual([]);
   });
 
+  test("every successful save remounts the form, even when nothing stored changed, so a typed secret is cleared", async () => {
+    await site.settings.access.set("turnstileSecretKey", "same");
+    const first = await save({ turnstileSecretKey: "same" });
+    const second = await save({ turnstileSecretKey: "same" });
+    expect(formOf(second)["block_id"]).not.toBe(formOf(first)["block_id"]);
+  });
+
   test("an emptied or default value removes its key", async () => {
     await site.settings.access.set("siteName", "Zephyr");
     await site.settings.access.set("pendingTtlDays", 14);
@@ -113,7 +120,7 @@ describe("the Settings tab", () => {
   });
 
   test.each([
-    ["replyTo", "nope", 'Nothing saved: "Reply-to address" must be a valid e-mail address.'],
+    ["replyTo", "nope", 'Nothing saved: "Reply-to address" must be a valid email address.'],
     ["pendingTtlDays", 0, 'Nothing saved: "Days before an unconfirmed sign-up is deleted (1 to 90)" must be a whole number from 1 to 90.'],
     ["purgeSchedule", "* * *", 'Nothing saved: "Purge schedule (cron)" must be a cron expression of 5 fields, such as 17 3 * * *.'],
   ])("refuses an invalid %s, names the field and writes nothing", async (key, value, message) => {

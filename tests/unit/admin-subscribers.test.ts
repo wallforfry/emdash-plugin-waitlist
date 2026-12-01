@@ -37,6 +37,7 @@ const loadedOf = (settings: Settings, turnstileSecret: TurnstileSecret = { kind:
   stored: {},
   turnstileSecret,
   defaultSiteName: "Acme",
+  unreadableTexts: [],
 });
 
 const deps = (now = T0): AdminDeps => ({
@@ -134,12 +135,12 @@ describe("handleAdmin", () => {
       description: MESSAGES["admin.turnstileWithoutSecret"],
     });
     expect(validateBlockResponse(warned, {}).errors).toEqual([]);
-    const unavailable = await handleAdmin({ ...deps(), secret: { ok: false, reason: "No signing secret is stored" } }, LOAD);
+    const unavailable = await handleAdmin({ ...deps(), secret: { ok: false, reason: "orphaned" } }, LOAD);
     expect(blockOf(unavailable, "banner")).toEqual({
       type: "banner",
       variant: "error",
       title: MESSAGES["admin.unavailable"],
-      description: "No signing secret is stored",
+      description: MESSAGES["admin.secret.orphaned"],
     });
     expect(blocksOf(unavailable).map((block) => block["type"])).not.toContain("table");
     expect(validateBlockResponse(unavailable, {}).errors).toEqual([]);

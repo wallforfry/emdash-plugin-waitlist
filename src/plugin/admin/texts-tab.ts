@@ -1,5 +1,5 @@
 import { sha256Hex } from "../../core/crypto.js";
-import { bundledLocale, type BundledLocale, type SiteLanguages } from "../../core/locales.js";
+import { bundledLocale, languageName, type BundledLocale, type SiteLanguages } from "../../core/locales.js";
 import {
   isVisitorMessageKey,
   sectionKeys,
@@ -21,15 +21,19 @@ export type TextsView = Readonly<{
   overrides: MessageOverrides;
   /** The part acted on, opened when the tab renders afresh. */
   open?: TextSection;
+  /** Whether the stored texts of this language could not be read, so cannot be edited. */
+  unreadable: boolean;
+  /** A fresh value after each save or restore, which remounts the part acted on with its stored values. */
+  saved?: string;
 }>;
 
 const LONG_TEXTS: readonly VisitorMessageKey[] = ["form.consent", "email.body"];
 
 const fieldLabel = (messages: Messages, key: VisitorMessageKey): string => messages[`admin.texts.label.${key}`];
 
-/** A language's name in the admin's language, capitalised as a menu entry. */
-export const languageName = (adminLocale: BundledLocale, locale: string): string => {
-  const name = new Intl.DisplayNames([adminLocale], { type: "language", fallback: "code" }).of(locale) ?? locale;
+/** A language's name as a menu entry: capitalised, as French writes it there and not in a sentence. */
+const optionName = (adminLocale: BundledLocale, locale: string): string => {
+  const name = languageName(adminLocale, locale);
   return `${name.charAt(0).toLocaleUpperCase(adminLocale)}${name.slice(1)}`;
 };
 
@@ -42,7 +46,7 @@ const localeSelect = (messages: Messages, { adminLocale, languages, locale }: Te
       action_id: ACTION.textsLocale,
       label: messages["admin.texts.language"],
       options: languages.locales.map((value) => {
-        const name = languageName(adminLocale, value);
+        const name = optionName(adminLocale, value);
         const label = value === languages.defaultLocale ? formatMessage(messages["admin.texts.defaultLanguage"], { language: name }) : name;
         return { value, label };
       }),
@@ -50,6 +54,18 @@ const localeSelect = (messages: Messages, { adminLocale, languages, locale }: Te
     },
   ],
 });
+
+const unreadableBanner = (messages: Messages, { adminLocale, locale, unreadable }: TextsView) =>
+  unreadable
+    ? [
+        {
+          type: "banner",
+          variant: "error",
+          title: formatMessage(messages["admin.texts.unreadable.title"], { language: languageName(adminLocale, locale) }),
+          description: messages["admin.texts.unreadable.description"],
+        },
+      ]
+    : [];
 
 const untranslatedBanner = (messages: Messages, { adminLocale, locale }: TextsView) =>
   bundledLocale(locale) === undefined
@@ -72,7 +88,7 @@ const sectionForm = (messages: Messages, view: TextsView, section: TextSection) 
   const stored = view.overrides[view.locale] ?? {};
   return {
     type: "form",
-    block_id: textsFormId(view.locale, section, sha256Hex(storedIn(stored, section)).slice(0, 16)),
+    block_id: textsFormId(view.locale, section, sha256Hex(`${storedIn(stored, section)}${view.open === section ? (view.saved ?? "") : ""}`).slice(0, 16)),
     fields: sectionKeys(section).map((key) => ({
       type: "text_input",
       action_id: key,
@@ -114,6 +130,7 @@ const sectionAccordion = (messages: Messages, view: TextsView, section: TextSect
 export const textsTab = (messages: Messages, view: TextsView) => [
   localeSelect(messages, view),
   { type: "context", text: messages["admin.texts.placeholders"] },
+  ...unreadableBanner(messages, view),
   ...untranslatedBanner(messages, view),
   ...TEXT_SECTIONS.map((section) => sectionAccordion(messages, view, section)),
 ];

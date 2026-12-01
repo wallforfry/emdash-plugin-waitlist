@@ -8,7 +8,7 @@ import { unsubscribeToken } from "../core/tokens.js";
 import { verifyTurnstile } from "../core/turnstile.js";
 import { resolveMessages } from "../messages/index.js";
 import { policyOf, TURNSTILE_TIMEOUT_MS } from "./policy.js";
-import type { SecretOutcome } from "./secret.js";
+import { SECRET_FAILURE_LOG, type SecretOutcome } from "./secret.js";
 import { TURNSTILE_SECRET_UNREADABLE, type TurnstileSecret } from "./settings.js";
 
 export type Mailer = Readonly<{ send(message: ConfirmationEmail): Promise<void> }>;
@@ -53,7 +53,7 @@ const turnstileCheck = ({ settings, turnstileSecret }: SubscribeDeps): Turnstile
 
 /** An unreadable secret while Turnstile is on refuses sign-ups rather than silently dropping the bot check. */
 const missingPrerequisites = (deps: SubscribeDeps, turnstile: TurnstileCheck): readonly string[] => [
-  ...(deps.secret.ok ? [] : [deps.secret.reason]),
+  ...(deps.secret.ok ? [] : [SECRET_FAILURE_LOG[deps.secret.reason]]),
   ...(deps.siteUrl === "" ? ["the site URL is not configured in EmDash"] : []),
   ...(deps.mailer === undefined ? ["no email provider is configured in EmDash"] : []),
   ...(turnstile.kind === "unreadable" ? [TURNSTILE_SECRET_UNREADABLE] : []),

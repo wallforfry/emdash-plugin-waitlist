@@ -133,13 +133,21 @@ describe("no signing secret for existing subscribers", () => {
     expect(site.mails).toEqual([]);
   });
 
-  test("the Subscribers tab shows the reason as an error banner", async () => {
+  test("the Subscribers tab shows the reason as an error banner, in the admin's language", async () => {
     expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
       {
         type: "banner",
         variant: "error",
-        title: "The waiting list is unavailable",
-        description: expect.stringContaining("No signing secret is stored"),
+        title: "The waitlist is unavailable",
+        description: expect.stringContaining("No signing secret is stored, but subscribers exist"),
+      },
+    ]);
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }, "fr"))).toEqual([
+      {
+        type: "banner",
+        variant: "error",
+        title: "La liste d'attente est indisponible",
+        description: expect.stringContaining("Aucun secret de signature n'est enregistré"),
       },
     ]);
   });

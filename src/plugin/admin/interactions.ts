@@ -46,9 +46,6 @@ const SUBSCRIBERS: Interaction = { tab: "subscribers", type: "load" };
 const TEXTS: Interaction = { tab: "texts", type: "load" };
 const SETTINGS: Interaction = { tab: "settings", type: "load" };
 
-/** The Texts page of 0.2 is now a tab; its old path still opens it, so a bookmark lands there. */
-const LEGACY_TEXTS_PAGES: readonly unknown[] = ["/texts", "/texts/"];
-
 const FORM_ID_PREFIX = "texts.form:";
 
 /**
@@ -123,6 +120,6 @@ export const readInteraction = (input: unknown): Interaction => {
     case "form_submit":
       return formSubmit(input);
     default:
-      return LEGACY_TEXTS_PAGES.includes(property(input, "page")) ? TEXTS : SUBSCRIBERS;
+      return SUBSCRIBERS;
   }
 };

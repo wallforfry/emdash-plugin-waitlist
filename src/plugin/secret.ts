@@ -5,7 +5,18 @@ const MIN_SECRET_LENGTH = 32;
 
 const SECRET_ID = "secret";
 
-export type SecretOutcome = Readonly<{ ok: true; secret: string } | { ok: false; reason: string }>;
+/** Why no signing secret can be had, as data: the logs and the admin each word it in their own language. */
+export type SecretFailure = "orphaned" | "unreadable" | "not-stored";
+
+export type SecretOutcome = Readonly<{ ok: true; secret: string } | { ok: false; reason: SecretFailure }>;
+
+/** The English wording, for the server log. */
+export const SECRET_FAILURE_LOG: Readonly<Record<SecretFailure, string>> = {
+  orphaned:
+    "No signing secret is stored, but subscribers exist: restore the plugin's `meta` storage (document `secret`) from a backup",
+  unreadable: "The stored signing secret is unreadable",
+  "not-stored": "No signing secret is stored yet",
+};
 
 export type MetaStore = Readonly<{
   get: (id: string) => Promise<unknown>;
@@ -29,10 +40,7 @@ const storedValue = (document: unknown): string | null =>
 
 const adopted = (secret: string): SecretOutcome => ({ ok: true, secret });
 
-const REFUSAL: SecretOutcome = {
-  ok: false,
-  reason: "No signing secret is stored, but subscribers exist: restore the plugin's `meta` storage (document `secret`) from a backup",
-};
+const REFUSAL: SecretOutcome = { ok: false, reason: "orphaned" };
 
 /**
  * The stored value, else a fresh random one while the list is empty; a lost insert race yields the winner's value.
@@ -48,7 +56,7 @@ export const signingSecret = async (deps: SecretDeps): Promise<SecretOutcome> =>
   if (written.applied) return adopted(value);
 
   const winner = storedValue(await deps.meta.get(SECRET_ID));
-  return winner === null ? { ok: false, reason: "The stored signing secret is unreadable" } : adopted(winner);
+  return winner === null ? { ok: false, reason: "unreadable" } : adopted(winner);
 };
 
 export const randomSecret = (): string => randomBytes(32).toString("base64url");
@@ -67,7 +75,7 @@ export type SecretReader = (ctx: SecretContext) => Promise<SecretOutcome>;
 /** `signing` generates and stores a secret when none is; `stored` never writes. */
 export type SecretSource = Readonly<{ signing: SecretReader; stored: SecretReader }>;
 
-const NOT_STORED: SecretOutcome = { ok: false, reason: "No signing secret is stored yet" };
+const NOT_STORED: SecretOutcome = { ok: false, reason: "not-stored" };
 
 const collectionsOf = (ctx: SecretContext) => {
   const meta = ctx.storage["meta"];

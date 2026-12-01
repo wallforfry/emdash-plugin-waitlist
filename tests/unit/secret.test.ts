@@ -34,7 +34,7 @@ describe("signingSecret", () => {
     const outcome = await signingSecret(deps(meta, { subscribersExist: async () => true }));
     expect(outcome).toEqual({
       ok: false,
-      reason: "No signing secret is stored, but subscribers exist: restore the plugin's `meta` storage (document `secret`) from a backup",
+      reason: "orphaned",
     });
     expect(meta.value()).toBeUndefined();
   });
@@ -105,7 +105,7 @@ describe("secretFromContext", () => {
   test("the stored-only read never generates a secret", async () => {
     const source = createSecretSource();
     const { ctx, rows } = fakeContext(false);
-    expect(await source.stored(ctx)).toEqual({ ok: false, reason: "No signing secret is stored yet" });
+    expect(await source.stored(ctx)).toEqual({ ok: false, reason: "not-stored" });
     expect(rows.size).toBe(0);
   });
 

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SettingsAccess } from "emdash";
 import type { BundledLocale } from "../../core/locales.js";
 import type { SubscriberStore } from "../../core/store.js";
@@ -59,22 +60,33 @@ const subscribersPanel = async (deps: AdminDeps, loaded: LoadedSettings, interac
 };
 
 const textsPanel = (deps: AdminDeps, loaded: LoadedSettings, interaction: TextsInteraction): Promise<Panel> =>
-  runTexts({ access: deps.access, settings: loaded.settings, messages: deps.messages, adminLocale: deps.adminLocale }, interaction);
+  runTexts(
+    {
+      access: deps.access,
+      settings: loaded.settings,
+      unreadableTexts: loaded.unreadableTexts,
+      messages: deps.messages,
+      adminLocale: deps.adminLocale,
+    },
+    interaction,
+  );
 
-const settingsPanel = (deps: AdminDeps, loaded: LoadedSettings): readonly object[] =>
+const settingsPanel = (deps: AdminDeps, { loaded, saved }: Settled): readonly object[] =>
   settingsTab(deps.messages, {
     stored: loaded.stored,
     defaultSiteName: loaded.defaultSiteName,
     secretStored: loaded.turnstileSecret.kind !== "unset",
     turnstile: turnstileState(loaded),
+    ...(saved === undefined ? {} : { saved }),
   });
 
-type Settled = Readonly<{ loaded: LoadedSettings; toast?: Toast }>;
+type Settled = Readonly<{ loaded: LoadedSettings; saved?: string; toast?: Toast }>;
 
 /** The Settings tab writes before anything renders, so every tab shows the settings as saved. */
 const settle = async (deps: AdminDeps, interaction: SettingsInteraction): Promise<Settled> => {
   const { written, toast } = await performSettings({ access: deps.access, loaded: deps.loaded, messages: deps.messages }, interaction);
-  return { loaded: written ? await deps.reload() : deps.loaded, ...(toast === undefined ? {} : { toast }) };
+  const settled = written ? { loaded: await deps.reload(), saved: randomUUID() } : { loaded: deps.loaded };
+  return { ...settled, ...(toast === undefined ? {} : { toast }) };
 };
 
 const SUBSCRIBERS: SubscribersInteraction = { tab: "subscribers", type: "load" };
@@ -82,13 +94,13 @@ const TEXTS: TextsInteraction = { tab: "texts", type: "load" };
 
 /** Only the tab acted on runs its action; the others render as they stand. */
 const panels = async (deps: AdminDeps, interaction: Interaction) => {
-  const settled = interaction.tab === "settings" ? await settle(deps, interaction) : { loaded: deps.loaded };
+  const settled: Settled = interaction.tab === "settings" ? await settle(deps, interaction) : { loaded: deps.loaded };
   const [subscribers, texts] = await Promise.all([
     subscribersPanel(deps, settled.loaded, interaction.tab === "subscribers" ? interaction : SUBSCRIBERS),
     textsPanel(deps, settled.loaded, interaction.tab === "texts" ? interaction : TEXTS),
   ]);
   const toast = { subscribers: subscribers.toast, texts: texts.toast, settings: settled.toast }[interaction.tab];
-  const rendered = { subscribers: subscribers.blocks, texts: texts.blocks, settings: settingsPanel(deps, settled.loaded) };
+  const rendered = { subscribers: subscribers.blocks, texts: texts.blocks, settings: settingsPanel(deps, settled) };
   return { panels: rendered, ...(toast === undefined ? {} : { toast }) };
 };
 

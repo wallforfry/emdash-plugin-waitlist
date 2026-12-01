@@ -10,15 +10,15 @@ import { ROUTE_PREFIX } from "../core/links.js";
 import { adminLocale } from "../core/locales.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { turnstileVerifyUrl } from "../core/turnstile.js";
+import { bundledMessages } from "../messages/index.js";
 import type { BuildOptions } from "../options.js";
 import { handleAdmin } from "./admin/handler.js";
-import { adminMessages } from "./admin/page.js";
 import { storeOf } from "./context.js";
 import { exportCsv, handleExportDownload, handleImport } from "./export-handlers.js";
 import { ensurePurgeScheduled } from "./hooks.js";
 import { handleConfirm, handleUnsubscribe, type LinkDeps, type LinkOutcome } from "./link-handlers.js";
 import { policyOf } from "./policy.js";
-import type { SecretOutcome, SecretSource } from "./secret.js";
+import { SECRET_FAILURE_LOG, type SecretOutcome, type SecretSource } from "./secret.js";
 import { loadSettings } from "./settings.js";
 import { handleSubscribe } from "./subscribe-handler.js";
 
@@ -44,7 +44,7 @@ const csvResponse = (csv: string) =>
 
 /** For private routes: the caller is an administrator, so the reason is worth showing. */
 const configuredSecret = (outcome: SecretOutcome): string => {
-  if (!outcome.ok) throw new PluginRouteError("UNAVAILABLE", outcome.reason, 503);
+  if (!outcome.ok) throw new PluginRouteError("UNAVAILABLE", SECRET_FAILURE_LOG[outcome.reason], 503);
   return outcome.secret;
 };
 
@@ -115,7 +115,7 @@ const publicRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
     handler: async (ctx) => {
       const secret = await wiring.secrets.stored(ctx);
       if (!secret.ok) {
-        ctx.log.error(`Waitlist export refused: ${secret.reason}`);
+        ctx.log.error(`Waitlist export refused: ${SECRET_FAILURE_LOG[secret.reason]}`);
         return pluginResponse({ status: 503 });
       }
       const deps = { store: storeOf(ctx), secret: secret.secret, siteUrl: ctx.site.url, basePath: wiring.options.basePath };
@@ -166,7 +166,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
           store: storeOf(ctx),
           access: ctx.settings,
           adminLocale: locale,
-          messages: adminMessages(locale),
+          messages: bundledMessages(locale),
           now: new Date(),
           downloadEndpoint: absoluteUrl(ctx, `${ROUTE_PREFIX}/export-download`),
         },

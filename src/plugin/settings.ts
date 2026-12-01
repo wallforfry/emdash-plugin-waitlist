@@ -5,6 +5,7 @@ import {
   DEFAULT_PURGE_SCHEDULE,
   defaultSiteName,
   PENDING_TTL_DAYS_RANGE,
+  unreadableTextLocales,
   isUnset,
   readRawSettings,
   readSettings,
@@ -66,12 +67,14 @@ export type LoadedSettings = Readonly<{
   turnstileSecret: TurnstileSecret;
   /** The site name used while none is stored. */
   defaultSiteName: string;
+  /** The languages whose stored texts could not be read or were invalid, so must not be written over. */
+  unreadableTexts: readonly string[];
 }>;
 
 export type SettingsContext = Readonly<Pick<PluginContext, "settings" | "site" | "log">>;
 
 /** The site's languages as EmDash's middleware recorded them from the Astro config. */
-export const languagesOf = (ctx: Pick<SettingsContext, "site">): SiteLanguages =>
+const languagesOf = (ctx: Pick<SettingsContext, "site">): SiteLanguages =>
   siteLanguages({ i18n: getI18nConfig(), siteLocale: ctx.site.locale });
 
 const readTurnstileSecret = async (ctx: SettingsContext): Promise<TurnstileSecret> => {
@@ -101,5 +104,11 @@ export const loadSettings = async (ctx: SettingsContext): Promise<LoadedSettings
     languages,
   });
   if (dropped.length > 0) ctx.log.warn(`Invalid waitlist settings, defaults used: ${dropped.join(", ")}`);
-  return { settings, stored, turnstileSecret, defaultSiteName: defaultSiteName(site) };
+  return {
+    settings,
+    stored,
+    turnstileSecret,
+    defaultSiteName: defaultSiteName(site),
+    unreadableTexts: unreadableTextLocales([...unreadable, ...dropped]),
+  };
 };

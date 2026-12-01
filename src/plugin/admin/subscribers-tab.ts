@@ -1,5 +1,6 @@
 import type { Subscriber } from "../../core/store.js";
 import { formatMessage, type Messages } from "../../messages/index.js";
+import type { SecretFailure } from "../secret.js";
 import { ACTION } from "./interactions.js";
 import { turnstileBanners, type TurnstileState } from "./turnstile-banners.js";
 
@@ -85,7 +86,13 @@ export const subscribersTab = (messages: Messages, view: SubscribersView, turnst
   { type: "context", text: formatMessage(messages["admin.downloadHint"], { minutes: view.downloadTtlMinutes }) },
 ];
 
-/** Shown instead of the list when no signing secret can be had, so the owner sees what to set. */
-export const unavailableSubscribersTab = (messages: Messages, reason: string) => [
-  { type: "banner", variant: "error", title: messages["admin.unavailable"], description: reason },
+const FAILURE_TEXT = {
+  orphaned: "admin.secret.orphaned",
+  unreadable: "admin.secret.unreadable",
+  "not-stored": "admin.secret.notStored",
+} as const satisfies Readonly<Record<SecretFailure, keyof Messages>>;
+
+/** Shown instead of the list when no signing secret can be had, so the owner sees what to do. */
+export const unavailableSubscribersTab = (messages: Messages, reason: SecretFailure) => [
+  { type: "banner", variant: "error", title: messages["admin.unavailable"], description: messages[FAILURE_TEXT[reason]] },
 ];

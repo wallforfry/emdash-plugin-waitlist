@@ -182,11 +182,16 @@ describe("the Texts tab", () => {
     ]);
   });
 
+  test("names the language in lower case inside a French sentence, capitalised only in the select", async () => {
+    const page = await admin(choose("de"), "fr");
+    expect(bannersOf(page)[0]).toMatchObject({ title: "Aucun texte d'origine en allemand" });
+  });
+
   test("a language the site does not have falls back to the default one", async () =>
     expect(field(selectOf(await admin(choose("es"))), "initial_value")).toBe("en"));
 
-  test("the old Texts page path opens this tab", async () =>
-    expect(tabsOf(await admin({ type: "page_load", page: "/texts" }))).toMatchObject({ block_id: "tabs.texts", default_tab: 1 }));
+  test("the old Texts page path opens the Subscribers tab, as any undeclared page does", async () =>
+    expect(tabsOf(await admin({ type: "page_load", page: "/texts" }))).toMatchObject({ block_id: "tabs.subscribers", default_tab: 0 }));
 });
 
 describe("saving a part", () => {
@@ -207,6 +212,14 @@ describe("saving a part", () => {
     const saved = await saveIn("en", "form", { "form.submit": "Join" });
     expect(blockIdOf(saved, SECTION.form)).not.toBe(blockIdOf(before, SECTION.form));
     expect(blockIdOf(saved, SECTION.email)).toBe(blockIdOf(before, SECTION.email));
+  });
+
+  test("a save that leaves the stored texts as they were still remounts the part, with nothing to restore", async () => {
+    const before = await admin(LOAD);
+    const saved = await saveIn("en", "form", { "form.submit": "" });
+    expect(await site.settings.access.get("messages.en")).toBeNull();
+    expect(blockIdOf(saved, SECTION.form)).not.toBe(blockIdOf(before, SECTION.form));
+    expect(valueOf(saved, SECTION.form, "form.submit")).toBe(en["form.submit"]);
   });
 
   test("an emptied field goes back to the original text", async () => {
@@ -273,6 +286,37 @@ describe("saving a part", () => {
     expect(await site.settings.access.get("messages.en")).toBeNull();
     expect(toastOf(page)).toBeUndefined();
     expect(tabsOf(page)).toMatchObject({ block_id: "tabs.texts" });
+  });
+});
+
+describe("a language whose stored texts cannot be read", () => {
+  test.each([
+    ["unreadable", async () => site.settings.fail("messages.fr")],
+    ["invalid", async () => site.settings.access.set("messages.fr", { "form.submit": "Hop", "email.body": "No links" })],
+  ])("when %s, says so and refuses a save and a restore, leaving the stored texts alone", async (_name, breakTexts) => {
+    await site.settings.access.set("messages.fr", { "form.submit": "Hop", "email.subject": "Sujet" });
+    await breakTexts();
+    const page = await admin(choose("fr"));
+    expect(bannersOf(page)).toEqual([
+      {
+        type: "banner",
+        variant: "error",
+        title: "The stored texts for French could not be read",
+        description: en["admin.texts.unreadable.description"],
+      },
+    ]);
+    const refused = { type: "error", message: "The stored texts for French could not be read; nothing was saved." };
+    expect(toastOf(await admin(submit(blockIdOf(page, SECTION.form), { "form.submit": "Allez" })))).toEqual(refused);
+    expect(toastOf(await admin(restore("fr", "form")))).toEqual(refused);
+    expect(await site.settings.access.get("messages.fr").catch(() => "unreadable, so untouched")).not.toEqual(
+      expect.objectContaining({ "form.submit": "Allez" }),
+    );
+  });
+
+  test("leaves the other languages editable", async () => {
+    site.settings.fail("messages.fr");
+    await saveIn("de", "form", { "form.submit": "Los" });
+    expect(await site.settings.access.get("messages.de")).toEqual({ "form.submit": "Los" });
   });
 });
 

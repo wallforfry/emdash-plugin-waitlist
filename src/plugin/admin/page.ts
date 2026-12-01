@@ -1,14 +1,10 @@
-import type { BundledLocale } from "../../core/locales.js";
-import { bundledMessages, type Messages } from "../../messages/index.js";
+import type { Messages } from "../../messages/index.js";
 import { TABS, type Tab } from "./interactions.js";
 
 export type Toast = Readonly<{ type: "success" | "error" | "info"; message: string }>;
 
 /** One tab's blocks, and the toast of the action run on it. */
 export type Panel = Readonly<{ blocks: readonly object[]; toast?: Toast }>;
-
-/** The admin copy in the language EmDash's admin is shown in, English when the package has none for it. */
-export const adminMessages = (locale: BundledLocale): Messages => bundledMessages(locale);
 
 const TAB_LABEL = {
   subscribers: "admin.tab.subscribers",

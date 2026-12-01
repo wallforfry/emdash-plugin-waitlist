@@ -11,7 +11,7 @@ import { EN_FR, settingsOf } from "./settings-fixture.js";
 
 const SECRET = "s".repeat(32);
 const STORED = { ok: true, secret: SECRET } as const;
-const REFUSED = { ok: false, reason: "No signing secret is stored, but subscribers exist: restore the plugin's `meta` storage (document `secret`) from a backup" } as const;
+const REFUSED = { ok: false, reason: "orphaned" } as const;
 const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
@@ -332,6 +332,13 @@ describe("handleImport", () => {
     const rows = confirmedRows(2);
     expect(await handleImport(importDeps(), rows)).toEqual({ ok: true, imported: 2, skipped: 0 });
     expect(await handleImport(importDeps(), rows)).toEqual({ ok: true, imported: 0, skipped: 2 });
+  });
+
+  test("a language is matched as the forms match it, without regard to case, and stored as the site spells it", async () => {
+    await handleImport(importDeps(BILINGUAL), [
+      { email: "a@x.test", locale: "FR", createdAt: "2026-11-30T12:00:00Z", confirmedAt: "2026-11-30T12:00:00Z" },
+    ]);
+    expect(store.all()[0]?.data.locale).toBe("fr");
   });
 
   test("dates with an offset are stored in UTC", async () => {

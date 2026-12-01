@@ -17,6 +17,8 @@ export type SettingsView = Readonly<{
   /** Whether a Turnstile secret is stored, readable or not. Its value never leaves the server. */
   secretStored: boolean;
   turnstile: TurnstileState;
+  /** A fresh value after each save, so the form remounts, the secret field back to its "stored" state. */
+  saved?: string;
 }>;
 
 const LABEL = {
@@ -39,9 +41,9 @@ const textField = (messages: Messages, key: "siteName" | "replyTo" | "purgeSched
  * The admin keeps a form's values in client state keyed by its `block_id`; the id carries a digest of what is stored,
  * so a save renders the form afresh, the secret field back to its "stored" state.
  */
-const settingsForm = (messages: Messages, { stored, defaultSiteName, secretStored }: SettingsView) => ({
+const settingsForm = (messages: Messages, { stored, defaultSiteName, secretStored, saved }: SettingsView) => ({
   type: "form",
-  block_id: `settings.form:${sha256Hex(JSON.stringify([stored, secretStored])).slice(0, 16)}`,
+  block_id: `settings.form:${sha256Hex(JSON.stringify([stored, secretStored, saved ?? ""])).slice(0, 16)}`,
   fields: [
     { ...textField(messages, "siteName", stored.siteName), placeholder: defaultSiteName },
     textField(messages, "replyTo", stored.replyTo),
