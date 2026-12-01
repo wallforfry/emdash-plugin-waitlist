@@ -2,7 +2,7 @@
 
 A double opt-in waiting list for [EmDash](https://emdashcms.com) sites. It ships as one package: an Astro
 integration, a native EmDash plugin, a form block for the editor, a sign-up form component, the confirmation and
-unsubscribe pages, and admin pages.
+unsubscribe pages, and an admin page.
 
 You install it once in `astro.config.mjs`. Everything after that happens in the EmDash admin, the way a
 WordPress plugin is set up: the site name, the languages, the texts, Turnstile, and an editor places the form
@@ -83,63 +83,108 @@ rejected, and every invalid field is listed in one error.
 const list = waitlist({ basePath: "/list", stylesheet: "/waitlist.css" });
 ```
 
-Every other setting lives in the EmDash admin, under **Plugins > Waiting list**: the [Settings](#settings) form,
-the [Texts](#texts) page and the [subscribers page](#subscribers-page). A 0.1 option passed to `waitlist()`
-fails the build with a line naming the admin page that replaces it.
+Every other setting lives in the EmDash admin, on the [Waitlist page](#the-waitlist-page). A 0.1 option passed
+to `waitlist()` fails the build with a line saying where it went.
 
-## Settings
+## Languages
 
-The settings form of **Plugins > Waiting list** holds every setting that does not shape the build. Nothing is
-filled in on a fresh install, and each field's description states the default that applies while it is empty.
-The form, the pages and the plugin read the settings on every request, so a saved change shows on the next page
-view, with no restart and no rebuild.
+The visitor languages are the site's own: the `i18n` config of `astro.config.mjs`, which EmDash reads.
 
-| Key | Admin label | Default | Notes |
-| --- | --- | --- | --- |
-| `siteName` | Site name | the EmDash site title, then the host name | Named in the consent text, the e-mail and the pages. The site title is the General settings title, or else the title given in the EmDash setup wizard. |
-| `locales` | Languages | English | English, French, English and French, or French and English. The first one is the default language, used when a form or a link names a language the site does not offer. |
-| `replyTo` | Reply-to address | none | Reply-To of the confirmation e-mail. |
-| `pendingTtlDays` | Days before an unconfirmed sign-up is purged | `7` | Integer from 1 to 90. Also how long a confirmation link is valid. |
-| `purgeSchedule` | Purge schedule | `17 3 * * *` | Five-field cron expression of the purge of expired pending sign-ups. A changed schedule applies at the next sign-up or admin page visit. |
-| `turnstileSiteKey` | Turnstile site key | empty | Site key of a Cloudflare Turnstile widget. |
-| `turnstileSecretKey` | Turnstile secret key | empty | Secret key of the same widget. Saving it needs `EMDASH_ENCRYPTION_KEY`: see [Environment variables](#environment-variables). |
+```js
+export default defineConfig({
+  i18n: { locales: ["en", "fr", "de"], defaultLocale: "en" },
+  // ...
+});
+```
 
-A stored value that fails validation is ignored: the default applies and the plugin logs a warning naming the
-key.
+- Every language of `i18n.locales` is offered, and `i18n.defaultLocale` is the default one, used when a form or
+  a link names a language the site does not have.
+- Without an `i18n` config the site has one language: the EmDash site locale, else English.
+- English and French texts ship with the package, and a regional variant reads its language's texts: `fr-CA`
+  gets the French ones. Any other language shows the English texts until they are translated in the
+  [Texts tab](#texts-tab).
 
-**Turnstile** is on when both keys are set. With a site key and no secret key, it stays off and the subscribers
-page shows a warning. EmDash stores the secret key encrypted and never sends it back to the admin or to the
-browser: the form only learns whether one is set.
+## The Waitlist page
 
-## Texts
+The package adds one entry to the EmDash admin sidebar, **Waitlist**, and one page with three tabs:
+[Subscribers](#subscribers-tab), [Texts](#texts-tab) and [Settings](#settings-tab). The page is worded in the
+language the administrator uses the EmDash admin in, English or French, and in English for any other. After an
+action, the page opens again on the tab it came from.
 
-The **Texts** page, under **Plugins > Waiting list**, edits what visitors read, one language at a time: the form,
-the confirmation e-mail, and the confirm, unsubscribe and done pages. Pick a language at the top, among those
-the site offers. Each field shows the bundled text greyed out, and an empty field keeps it.
+Two things stay in English, because EmDash 1.6 shows them as the plugin declares them and a plugin cannot
+translate them:
 
-- **Save** checks the whole language first. A value longer than 5000 characters, or an e-mail body without
+- the sidebar label, **Waitlist**;
+- EmDash's own settings form for the plugin, under the plugins manager. It edits the same settings as the
+  [Settings tab](#settings-tab) and is not needed for daily use.
+
+### Subscribers tab
+
+The confirmed and pending counts and the subscribers, newest sign-up first, 25 per page. An administrator can
+delete one subscriber, purge the expired pending sign-ups right away, and download the CSV through a link valid
+for five minutes.
+
+The tab also shows a banner when something stops sign-ups or Turnstile: subscribers whose signing secret is no
+longer stored (see [Signing secret](#signing-secret)), a Turnstile secret key that cannot be decrypted, or a site
+key without a secret key.
+
+### Texts tab
+
+Edits what visitors read, one site language at a time. Pick the language at the top; a line under it says what
+the placeholders stand for. The texts come in five parts, each folded under its name, each with its own **Save**
+and **Restore the original texts** buttons:
+
+| Part | Texts |
+| --- | --- |
+| Sign-up form | e-mail label and example, consent sentence, button, success message, the four error messages |
+| Confirmation e-mail | subject and message |
+| Confirmation page | title, text, button |
+| Unsubscribe page | title, text, button |
+| Final messages | address confirmed, unsubscribed, link expired, link not valid, link back to the site |
+
+- Each field shows the text visitors read now: yours if you changed it, else the original text of that
+  language, else the English one. For a language the package has no texts for, a banner says so, and the fields
+  start from the English text.
+- **Save** checks the part first. A text longer than 5000 characters, or an e-mail message without
   `{confirmUrl}` or `{unsubscribeUrl}`, saves nothing and names the field. Without the first link nobody can
-  confirm, and without the second the message has no way out.
-- **Reset this language** brings every text of that language back to the bundled one.
+  confirm, and without the second the message has no way out. Only the texts that differ from the original are
+  stored, so a field left as it was follows the package's updates. An emptied field goes back to the original.
+- **Restore the original texts** brings every text of that part, in that language, back to the original.
 
 Placeholders, written `{name}`:
 
 - `{siteName}`: form, e-mail and page texts, filled from the Site name setting.
-- `{days}`: the e-mail body, the value of `pendingTtlDays`.
-- `{confirmUrl}` and `{unsubscribeUrl}`: the e-mail body only.
+- `{days}`: the e-mail message, the number of days a confirmation link stays valid.
+- `{confirmUrl}` and `{unsubscribeUrl}`: the e-mail message only.
 
-An unknown placeholder is left as written. Two languages ship, English and French. The admin pages themselves
-are not editable: they are shown in the site's default language, and their menu labels are in English.
+An unknown placeholder is left as written. The texts of a language are stored under the `messages.<locale>`
+setting, for any site language.
 
-## Subscribers page
+### Settings tab
 
-**Plugins > Waiting list** shows the confirmed and pending counts and the subscribers, newest sign-up first, 25
-per page. An administrator can delete one subscriber, purge the expired pending sign-ups right away, and download
-the CSV through a link valid for five minutes.
+Every setting that does not shape the build. Nothing is filled in on a fresh install, and a line under the form
+states what an empty field falls back to. The form, the pages and the plugin read the settings on every request,
+so a saved change shows on the next page view, with no restart and no rebuild.
 
-The page also shows a banner when something stops sign-ups or Turnstile: subscribers whose signing secret is no longer stored
-(see [Signing secret](#signing-secret)), a Turnstile secret key that cannot be decrypted, or a site key without a
-secret key.
+| Key | Label | Default | Notes |
+| --- | --- | --- | --- |
+| `siteName` | Site name | the EmDash site title, then the host name | Named in the consent text, the e-mail and the pages. The site title is the General settings title, or else the title given in the EmDash setup wizard. |
+| `replyTo` | Reply-to address | none | Reply-To of the confirmation e-mail. |
+| `pendingTtlDays` | Days before an unconfirmed sign-up is deleted | `7` | Integer from 1 to 90. Also how long a confirmation link is valid. |
+| `purgeSchedule` | Purge schedule | `17 3 * * *` | Five-field cron expression of the purge of expired pending sign-ups. A changed schedule applies at the next sign-up or admin page visit. |
+| `turnstileSiteKey` | Turnstile site key | empty | Site key of a Cloudflare Turnstile widget. |
+| `turnstileSecretKey` | Turnstile secret key | empty | Secret key of the same widget. Saving it needs `EMDASH_ENCRYPTION_KEY`: see [Environment variables](#environment-variables). |
+
+- **Save** checks every field with the rules the plugin reads them with, and saves nothing if one is invalid.
+  An emptied field, or one set back to its default, is removed from storage, so the default keeps applying.
+- The secret key is write-only. EmDash stores it encrypted and never sends it back to the admin or to the
+  browser: the field only shows that one is set. Leave it empty to keep the stored key, or use **Remove the
+  secret key**.
+- A stored value that fails validation is ignored: the default applies and the plugin logs a warning naming the
+  key.
+
+**Turnstile** is on when both keys are set. With a site key and no secret key, it stays off and the Subscribers
+and Settings tabs show a warning.
 
 ## The form block
 
@@ -148,7 +193,7 @@ category. The block has two fields:
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| Language | Site default | Site default, English or French. A language the site does not offer falls back to the default language. |
+| Language | Page language | Page language, Site default, or one of the site's languages. Page language is the language Astro routes the page in, the site default on a page outside the i18n routing. A language the site does not have falls back to the default one. |
 | Return path | the page holding the block | Same-origin path the visitor comes back to after submitting, such as `/thanks`. An unsafe value (not a same-origin path) gives `/`. |
 
 The site renders the block through EmDash's `<PortableText>` from `emdash/ui`, with no code from the site:
@@ -220,7 +265,7 @@ pnpm emdash secrets generate
 The value is `emdash_enc_v1_` followed by 43 base64url characters. EmDash also accepts a comma-separated list
 to rotate keys: the first one encrypts new values, and every listed key still decrypts. If the key is lost or
 changed, the stored secret key can no longer be decrypted. While a Turnstile site key is set, sign-ups then
-answer "unavailable", the reason is logged and shown on the subscribers page, and confirm and unsubscribe keep
+answer "unavailable", the reason is logged and shown on the Subscribers tab, and confirm and unsubscribe keep
 working. Enter the secret key again, or clear the site key, to recover.
 
 Off Cloudflare, EmDash sees the address of your reverse proxy unless you declare which header carries the
@@ -255,7 +300,7 @@ longer be unsubscribed nor found by their address.
 
 If no secret is stored and the list already holds subscribers, the plugin refuses to generate a secret: a random
 one would orphan every subscriber, for good. Sign-ups answer "unavailable", confirm, unsubscribe and the CSV
-download answer HTTP 503, and the subscribers page gives the reason. Restore the `secret` document of the
+download answer HTTP 503, and the Subscribers tab gives the reason. Restore the `secret` document of the
 plugin's `meta` storage from a backup and reload.
 
 ### Do not rotate the signing secret
@@ -390,9 +435,9 @@ Data is deleted:
 - immediately, when the subscriber uses their unsubscribe link: the whole document goes;
 - for a pending sign-up, after `pendingTtlDays`, by the purge (`purgeSchedule`, 03:17 every night by
   default). The purge needs EmDash cron: without it the plugin logs a warning, and the purge button of the
-  subscribers page does the job. Every sign-up and admin page visit checks the scheduled task and reschedules
+  Subscribers tab does the job. Every sign-up and admin page visit checks the scheduled task and reschedules
   it when it is missing or when `purgeSchedule` changed;
-- on demand, by an administrator, from the subscribers page.
+- on demand, by an administrator, from the Subscribers tab.
 
 A visitor who signs up again within ten minutes of the previous attempt gets no new e-mail, and an address
 that is already confirmed gets none. A sign-up whose confirmation e-mail fails to send is withdrawn, so
@@ -402,7 +447,9 @@ trying again sends one. The answer does not show either case.
 
 - EmDash 1.6 only (`~1.6.0`) and Astro 7. Another EmDash minor needs a new release of this package.
 - Native plugins only: no sandboxed or Cloudflare sandbox build.
-- Two languages, English and French.
+- Texts ship in English and French only; any other site language is translated from the [Texts tab](#texts-tab).
+- What EmDash 1.6 shows as a plugin declares it stays in English: the sidebar label, EmDash's own settings form
+  for the plugin, and the fields of the form block in the editor.
 - `basePath` and `stylesheet` cannot be changed from the admin: the pages are mounted at build time, and the
   stylesheet is a site asset.
 - Import is capped at 1000 rows per request.

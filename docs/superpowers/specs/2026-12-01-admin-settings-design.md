@@ -243,6 +243,11 @@ purge delay or Turnstile.
 
 Settled during the build, recorded in the plan ledger and visible in the code.
 
+- **0.3.0 redesigns the admin and drops the `locales` setting.** One tabbed Waitlist page in the admin's
+  language replaces the subscribers and Texts pages, texts cover every language of the site's i18n config, and a
+  Settings tab stands in for EmDash's English settings form: see the 0.3.0 entry of `CHANGELOG.md` and the
+  README's "The Waitlist page".
+
 - **The block's site default is the value `default`, not an empty string.** The 1.6 admin refuses to insert a
   plugin block whose field values are all empty, so the Language select starts on `default`, which
   `formBlockProps` maps back to the form's default language. Blocks saved with `""` or no locale still render.

@@ -10,6 +10,31 @@
 - With subscribers and no stored secret, the reason given names the backup to restore instead of the variable.
 - The private `settings-import` route is gone. A 0.1 site moves its options during the 0.2.x step, as the
   [0.2.0 guide](https://github.com/wallforfry/emdash-plugin-waitlist/blob/v0.2.0/docs/migrating.md#01-to-02) describes.
+- The `locales` setting is gone. The visitor languages are the site's: `i18n.locales` and `i18n.defaultLocale`
+  of `astro.config.mjs`, or without an `i18n` config the EmDash site locale, then English. A 0.2 site that
+  offered French adds an `i18n` config such as `{ locales: ["en", "fr"], defaultLocale: "en" }`, its old default
+  as `defaultLocale`. Its stored texts stay where they were, under `messages.en` and `messages.fr`.
+- The Texts page is merged into the Waitlist page, now one sidebar entry with three tabs: Subscribers, Texts and
+  Settings. Its old path, `/texts`, opens the Texts tab. The admin route's action ids carry their tab, such as
+  `subscribers.purge`, and Texts are reset per part with `texts.restore` instead of per language.
+- The admin page follows the language of the EmDash admin, no longer the site's default language.
+- The form block's Language field starts on Page language. Blocks saved with Site default keep it.
+
+### Features
+
+- Texts for every language of the site. A language without bundled texts shows the English ones to visitors
+  and as the starting point in the Texts tab, which says so. A regional variant such as `fr-CA` reads its
+  language's bundled texts, and its own texts once saved.
+- The admin page is worded in French or English after the EmDash admin's language: labels, buttons, toasts,
+  banners and the names of the site's languages.
+- The Texts tab shows the texts in five parts, each with its own Save and "Restore the original texts". Every
+  field starts from the text visitors read now, no longer a greyed placeholder. A save stores only what differs
+  from the bundled text, so later package updates still reach the fields left unchanged.
+- A Settings tab, in the admin's language, edits the same settings as EmDash's English settings form. The
+  Turnstile secret key there is write-only, with a button to remove it, and is encrypted by EmDash as before.
+  An emptied or default value is removed from storage, so the default keeps applying.
+- The form block lists the site's languages, and its new Page language choice follows the language Astro
+  renders the page in.
 
 ## 0.2.0 (2026-12-01)
 

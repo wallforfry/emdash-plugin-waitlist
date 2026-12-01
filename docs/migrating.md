@@ -77,7 +77,7 @@ Rules:
 
 ### Check, then clean up
 
-1. Open **Plugins > Waiting list** in the EmDash admin and compare its confirmed count with the old system:
+1. Open **Waitlist** in the EmDash admin sidebar and compare its confirmed count with the old system:
    `data.imported` plus the addresses that confirmed through the new form should add up, and `data.skipped`
    accounts for the rest.
 2. Download the CSV and keep it as the new reference.
