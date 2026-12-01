@@ -51,18 +51,16 @@ export const PENDING_TTL_DAYS_RANGE: Readonly<{ min: number; max: number }> = { 
 export const DEFAULT_PURGE_SCHEDULE = "17 3 * * *";
 const CRON_FIELDS = 5;
 
-export const emailAddressSchema = z.string().refine((value) => normalizeEmail(value) !== null, "must be a valid e-mail address");
-export const pendingTtlDaysSchema = z.number().int().min(PENDING_TTL_DAYS_RANGE.min).max(PENDING_TTL_DAYS_RANGE.max);
-export const purgeScheduleSchema = z
+const emailAddressSchema = z.string().refine((value) => normalizeEmail(value) !== null, "must be a valid e-mail address");
+const pendingTtlDaysSchema = z.number().int().min(PENDING_TTL_DAYS_RANGE.min).max(PENDING_TTL_DAYS_RANGE.max);
+const purgeScheduleSchema = z
   .string()
   .refine((value) => value.trim().split(/\s+/).length === CRON_FIELDS, "must be a 5-field cron expression");
 
-export const siteNameSchema = z.string().trim().min(1);
-export const turnstileSiteKeySchema = z.string().trim().min(1);
+const siteNameSchema = z.string().trim().min(1);
+const turnstileSiteKeySchema = z.string().trim().min(1);
 
-export const turnstileSecretKeySchema = z.string().min(1);
-
-export const localesSchema = z
+const localesSchema = z
   .string()
   .transform((value) => value.split(",").map((part) => part.trim()))
   .pipe(z.array(z.enum(LOCALES)).min(1))
