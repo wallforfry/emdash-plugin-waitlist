@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { adminLocale, bundledLocale, isLocaleTag, servedLocale, siteLanguages } from "../../src/core/locales.js";
+import { adminLocale, bundledLocale, isLocaleTag, languageName, servedLocale, siteLanguages } from "../../src/core/locales.js";
 
 const served = { locales: ["en", "fr"], defaultLocale: "fr" } as const;
 
@@ -14,6 +14,8 @@ describe("servedLocale", () => {
 describe("isLocaleTag", () => {
   test.each(["en", "fr", "fr-CA", "pt-BR", "zh-Hant-TW", "ast"])("accepts %s", (tag) => expect(isLocaleTag(tag)).toBe(true));
   test.each(["", "e", "english", "fr_CA", "fr-", "../x", "en fr", 3, null])("refuses %j", (tag) => expect(isLocaleTag(tag)).toBe(false));
+  test.each(["en-12", "en-us-us"])("refuses %s, which the pattern lets through and ICU throws on", (tag) =>
+    expect(isLocaleTag(tag)).toBe(false));
 });
 
 describe("siteLanguages", () => {
@@ -40,6 +42,20 @@ describe("siteLanguages", () => {
       locales: ["de"],
       defaultLocale: "de",
     }));
+});
+
+describe("tags ICU refuses", () => {
+  test("an i18n config naming one is served without it", () =>
+    expect(siteLanguages({ i18n: { locales: ["en-12", "fr"], defaultLocale: "en-12" }, siteLocale: null })).toEqual({
+      locales: ["fr"],
+      defaultLocale: "fr",
+    }));
+  test("a site locale set to one falls back to English", () =>
+    expect(siteLanguages({ i18n: null, siteLocale: "en-12" })).toEqual({ locales: ["en"], defaultLocale: "en" }));
+  test("languageName gives the code instead of throwing", () => {
+    expect(languageName("fr", "en-12")).toBe("en-12");
+    expect(languageName("fr", "de")).toBe("allemand");
+  });
 });
 
 describe("bundledLocale and adminLocale", () => {

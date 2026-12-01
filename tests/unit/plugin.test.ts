@@ -26,10 +26,10 @@ describe("createPlugin", () => {
     expect(plugin.admin.portableTextBlocks).toEqual([
       {
         type: "waitlistForm",
-        label: "Waiting list form",
+        label: "Waitlist form",
         icon: "envelope",
         category: "Forms",
-        description: "Sign-up form for the waiting list",
+        description: "Sign-up form for the waitlist",
         fields: [
           {
             type: "select",

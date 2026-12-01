@@ -2,6 +2,7 @@ import { z } from "zod";
 import { subscribersCsv } from "../core/csv.js";
 import { normalizeEmail } from "../core/email-address.js";
 import { pageLink } from "../core/links.js";
+import { offeredLocale } from "../core/locales.js";
 import type { Subscriber, SubscriberStore } from "../core/store.js";
 import { importConfirmed, listConfirmed, type ImportRow, type Policy } from "../core/subscribers.js";
 import { unsubscribeToken, verifyExport } from "../core/tokens.js";
@@ -56,10 +57,14 @@ const importSchema = (locales: readonly string[]) =>
         .object({
           email: z.string().transform((value, ctx) => {
             const email = normalizeEmail(value);
-            if (email === null) ctx.addIssue({ code: "custom", message: "must be a valid e-mail address" });
+            if (email === null) ctx.addIssue({ code: "custom", message: "must be a valid email address" });
             return email ?? z.NEVER;
           }),
-          locale: z.string().refine((value) => locales.includes(value), `must be one of ${locales.join(", ")}`),
+          locale: z.string().transform((value, ctx) => {
+            const locale = offeredLocale(value, { locales });
+            if (locale === undefined) ctx.addIssue({ code: "custom", message: `must be one of ${locales.join(", ")}` });
+            return locale ?? z.NEVER;
+          }),
           createdAt: isoInstant,
           confirmedAt: isoInstant,
         })

@@ -75,6 +75,12 @@ describe("the language field", () => {
     i18n.config = null;
   });
 
+  test("leaves out a tag ICU refuses rather than throw while EmDash creates the plugin", () => {
+    i18n.config = { locales: ["en-12", "de"], defaultLocale: "de" };
+    expect(options().map((option) => option.value)).toEqual(["page", "default", "de"]);
+    i18n.config = null;
+  });
+
   test("offers only the two relative choices without i18n", () =>
     expect(options().map((option) => option.value)).toEqual(["page", "default"]));
 });

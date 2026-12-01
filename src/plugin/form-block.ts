@@ -1,11 +1,9 @@
 import type { PortableTextBlockConfig } from "emdash";
 import { FORM_BLOCK_FIELDS, FORM_BLOCK_TYPE, PAGE_LOCALE, SITE_DEFAULT_LOCALE } from "../core/form-block.js";
-import type { SiteLanguages } from "../core/locales.js";
+import { languageName, type SiteLanguages } from "../core/locales.js";
 
 /** EmDash labels every block field in English, the only language a plugin can declare them in. */
-const languageNames = new Intl.DisplayNames("en", { type: "language", fallback: "code" });
-
-const languageName = (locale: string): string => `${languageNames.of(locale) ?? locale} (${locale})`;
+const optionLabel = (locale: string): string => `${languageName("en", locale)} (${locale})`;
 
 /**
  * Block fields are fixed when the plugin is defined. EmDash's middleware records the site's i18n config before it
@@ -13,10 +11,10 @@ const languageName = (locale: string): string => `${languageNames.of(locale) ?? 
  */
 export const formBlock = (languages: SiteLanguages | null): PortableTextBlockConfig => ({
   type: FORM_BLOCK_TYPE,
-  label: "Waiting list form",
+  label: "Waitlist form",
   icon: "envelope",
   category: "Forms",
-  description: "Sign-up form for the waiting list",
+  description: "Sign-up form for the waitlist",
   fields: [
     {
       type: "select",
@@ -25,7 +23,7 @@ export const formBlock = (languages: SiteLanguages | null): PortableTextBlockCon
       options: [
         { value: PAGE_LOCALE, label: "Page language" },
         { value: SITE_DEFAULT_LOCALE, label: "Site default" },
-        ...(languages?.locales ?? []).map((locale) => ({ value: locale, label: languageName(locale) })),
+        ...(languages?.locales ?? []).map((locale) => ({ value: locale, label: optionLabel(locale) })),
       ],
       initial_value: PAGE_LOCALE,
     },
