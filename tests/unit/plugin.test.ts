@@ -19,11 +19,8 @@ describe("createPlugin", () => {
     expect(Object.keys(plugin.storage)).toEqual(["subscribers", "meta"]);
   });
 
-  test("labels the admin pages with static names, since no setting is read yet", () =>
-    expect(plugin.admin.pages).toEqual([
-      { path: "/", label: "Waitlist", icon: "envelope" },
-      { path: "/texts", label: "Texts", icon: "text" },
-    ]));
+  test("declares one admin page, so one sidebar entry, labelled once and for all since EmDash shows it as declared", () =>
+    expect(plugin.admin.pages).toEqual([{ path: "/", label: "Waitlist", icon: "envelope" }]));
 
   test("contributes the waiting list form block to the editor, with no language list without i18n", () =>
     expect(plugin.admin.portableTextBlocks).toEqual([

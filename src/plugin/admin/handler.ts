@@ -4,10 +4,13 @@ import type { Messages } from "../../messages/index.js";
 import { policyOf } from "../policy.js";
 import type { SecretOutcome } from "../secret.js";
 import type { TurnstileSecret } from "../settings.js";
-import { readInteraction, type Interaction, type SubscribersInteraction } from "./interactions.js";
+import type { SettingsAccess } from "emdash";
+import type { BundledLocale } from "../../core/locales.js";
+import { readInteraction, type Interaction, type SubscribersInteraction, type TextsInteraction } from "./interactions.js";
 import { renderPage, type Panel } from "./page.js";
 import { runSubscribers } from "./subscribers-actions.js";
 import { unavailableSubscribersTab, type TurnstileState } from "./subscribers-tab.js";
+import { runTexts } from "./texts-actions.js";
 
 export type AdminDeps = Readonly<{
   settings: Settings;
@@ -15,7 +18,10 @@ export type AdminDeps = Readonly<{
   /** The signing secret, which the Subscribers tab needs and the others do not. */
   secret: SecretOutcome;
   store: SubscriberStore;
-  /** The admin copy, in the language of EmDash's admin. */
+  /** Where the Texts and Settings tabs write. */
+  access: Pick<SettingsAccess, "set" | "delete">;
+  /** The language of EmDash's admin, when the package has copy for it, and that copy. */
+  adminLocale: BundledLocale;
   messages: Messages;
   now: Date;
   /** Absolute URL of the public `export-download` route. */
@@ -43,9 +49,20 @@ const subscribersPanel = async (deps: AdminDeps, interaction: SubscribersInterac
   );
 };
 
+const SUBSCRIBERS: SubscribersInteraction = { tab: "subscribers", type: "load" };
+const TEXTS: TextsInteraction = { tab: "texts", type: "load" };
+
+const textsPanel = (deps: AdminDeps, interaction: TextsInteraction): Promise<Panel> =>
+  runTexts({ access: deps.access, settings: deps.settings, messages: deps.messages, adminLocale: deps.adminLocale }, interaction);
+
+/** Only the tab acted on runs its action; the others render as they stand. */
 const panels = async (deps: AdminDeps, interaction: Interaction) => {
-  const subscribers = await subscribersPanel(deps, interaction);
-  return { panels: { subscribers: subscribers.blocks }, toast: subscribers.toast };
+  const [subscribers, texts] = await Promise.all([
+    subscribersPanel(deps, interaction.tab === "subscribers" ? interaction : SUBSCRIBERS),
+    textsPanel(deps, interaction.tab === "texts" ? interaction : TEXTS),
+  ]);
+  const acted = interaction.tab === "subscribers" ? subscribers : texts;
+  return { panels: { subscribers: subscribers.blocks, texts: texts.blocks }, toast: acted.toast };
 };
 
 /** Runs the requested action on its tab, then renders the whole page, opened on that tab. */

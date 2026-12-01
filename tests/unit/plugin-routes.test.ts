@@ -220,9 +220,9 @@ describe("the admin page", () => {
     expect(blocksOf(await call("admin", { type: "page_load", page: "/" }, uiLocale))).toContainEqual({ type: "header", text: title });
   });
 
-  test("opens on the Subscribers tab, its only tab", async () => {
+  test("opens on the Subscribers tab", async () => {
     const tabs = blocksOf(await call("admin", { type: "page_load", page: "/" })).find((block) => property(block, "type") === "tab");
     expect(property(tabs, "default_tab")).toBe(0);
-    expect(listOf(property(tabs, "panels")).map((panel) => property(panel, "label"))).toEqual(["Subscribers"]);
+    expect(property(listOf(property(tabs, "panels"))[0], "label")).toBe("Subscribers");
   });
 });

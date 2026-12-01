@@ -16,14 +16,14 @@ export const ROUTES = {
 } as const;
 
 export const ADMIN_PAGE = "/_emdash/admin/plugins/waitlist/";
-export const TEXTS_ADMIN_PAGE = `${ADMIN_PAGE}texts`;
 const SETTINGS_API = "/_emdash/api/admin/plugins/waitlist/settings";
 
-export type Locale = "en" | "fr";
+/** The fixture site's languages, from its Astro i18n config; only en and fr have bundled copy. */
+export type Locale = "en" | "fr" | "de";
 
 /** `siteName` in the settings every server is seeded with. */
 export const SITE_NAME = "Fixture";
-export const HOME: Readonly<Record<Locale, string>> = { en: "/", fr: "/fr/" };
+export const HOME: Readonly<Record<Locale, string>> = { en: "/", fr: "/fr/", de: "/de/" };
 
 /** The bundled copy of `locale`, as the fixture renders it. */
 export const copy = (locale: Locale, siteName = SITE_NAME) => {

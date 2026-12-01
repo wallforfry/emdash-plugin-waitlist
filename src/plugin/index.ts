@@ -9,7 +9,6 @@ import { createRoutes } from "./routes.js";
 import { secretFromContext } from "./secret.js";
 import { SETTINGS_SCHEMA } from "./settings.js";
 import { STORAGE } from "./storage.js";
-import { TEXTS_PAGE } from "./texts-page.js";
 
 /** Native entrypoint: EmDash calls it with the integration options, JSON-serialised into its virtual module. */
 export const createPlugin = (input: unknown) => {
@@ -24,10 +23,7 @@ export const createPlugin = (input: unknown) => {
     routes: createRoutes(options, secretFromContext),
     admin: {
       settingsSchema: SETTINGS_SCHEMA,
-      pages: [
-        { path: "/", label: "Waitlist", icon: "envelope" },
-        { path: TEXTS_PAGE, label: "Texts", icon: "text" },
-      ],
+      pages: [{ path: "/", label: "Waitlist", icon: "envelope" }],
       portableTextBlocks: [formBlock(i18n === null ? null : siteLanguages({ i18n, siteLocale: null }))],
     },
   });

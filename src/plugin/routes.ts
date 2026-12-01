@@ -7,6 +7,7 @@ import {
 } from "emdash";
 import type { PluginFormData } from "emdash/plugin";
 import { ROUTE_PREFIX } from "../core/links.js";
+import { adminLocale } from "../core/locales.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { turnstileVerifyUrl } from "../core/turnstile.js";
 import type { BuildOptions } from "../options.js";
@@ -20,8 +21,6 @@ import { policyOf } from "./policy.js";
 import type { SecretOutcome, SecretSource } from "./secret.js";
 import { loadSettings } from "./settings.js";
 import { handleSubscribe } from "./subscribe-handler.js";
-import { handleTexts } from "./texts-admin.js";
-import { isTextsPage } from "./texts-page.js";
 
 const textEntries = (data: PluginFormData): readonly FormEntry[] =>
   data.entries.flatMap((entry) => (entry.kind === "text" ? [{ name: entry.name, value: entry.value }] : []));
@@ -158,15 +157,16 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
     handler: async (ctx) => {
       const { settings, turnstileSecret } = await loadSettings(ctx);
       await ensurePurgeScheduled(ctx, settings.purgeSchedule);
-      const messages = adminMessages(ctx.ui?.locale);
-      if (isTextsPage(ctx.input)) return handleTexts({ settings: ctx.settings, current: settings, messages }, ctx.input);
+      const locale = adminLocale(ctx.ui?.locale);
       return handleAdmin(
         {
           settings,
           turnstileSecret,
           secret: await wiring.secrets.signing(ctx),
           store: storeOf(ctx),
-          messages,
+          access: ctx.settings,
+          adminLocale: locale,
+          messages: adminMessages(locale),
           now: new Date(),
           downloadEndpoint: absoluteUrl(ctx, `${ROUTE_PREFIX}/export-download`),
         },

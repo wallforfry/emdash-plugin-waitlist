@@ -35,6 +35,8 @@ const deps = (now = T0): AdminDeps => ({
   turnstileSecret: { kind: "unset" },
   secret: { ok: true, secret: SECRET },
   store,
+  access: { set: async () => undefined, delete: async () => false },
+  adminLocale: "en",
   messages: MESSAGES,
   now,
   downloadEndpoint: ENDPOINT,
