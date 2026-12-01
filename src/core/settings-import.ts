@@ -40,11 +40,13 @@ const proposeLocales = (locales: unknown, defaultLocale: unknown): readonly Prop
   const list = z.array(z.string()).safeParse(locales);
   if (!list.success) return refuse("locales", "must be a list of languages");
   const first = defaultLocale ?? list.data[0];
+  if (first === undefined) return refuse("locales", "locales is empty");
   if (typeof first !== "string" || !list.data.includes(first)) {
     return refuse("locales", "defaultLocale must be one of locales");
   }
   const ordered = [first, ...list.data.filter((locale) => locale !== first)].join(",");
-  return propose("locales", ordered, localesSchema).map((proposal) => (proposal.ok ? { ...proposal, value: ordered } : proposal));
+  const parsed = localesSchema.safeParse(ordered);
+  return parsed.success ? accept("locales", ordered) : refuse("locales", parsed.error.issues.map((issue) => issue.message).join("; "));
 };
 
 const proposeSiteKey = (turnstile: unknown): readonly Proposal[] => {

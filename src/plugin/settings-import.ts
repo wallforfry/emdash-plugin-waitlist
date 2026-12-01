@@ -12,8 +12,6 @@ type Step = Readonly<{ written: string } | { skipped: Readonly<{ key: string; re
 
 const skip = (key: string, reason: string): Step => ({ skipped: { key, reason } });
 
-const SECRET_KEY = "turnstileSecretKey";
-
 type Presence = "set" | "unset" | "unreadable";
 
 /** A key that cannot be read counts as set: writing over a value we cannot see could clobber it. */
@@ -25,13 +23,12 @@ const presenceOf = async (settings: Pick<SettingsAccess, "get">, key: string): P
   }
 };
 
-/** Only the secret may fail without failing the import: EmDash refuses to encrypt it without EMDASH_ENCRYPTION_KEY. */
+/** A refused write is reported, never thrown: the others are written concurrently, so the response must still list every key. */
 const store = async (settings: Pick<SettingsAccess, "set">, key: string, value: unknown): Promise<Step> => {
   try {
     await settings.set(key, value);
     return { written: key };
   } catch (error) {
-    if (key !== SECRET_KEY) throw error;
     return skip(key, error instanceof Error ? error.message : "could not be stored");
   }
 };

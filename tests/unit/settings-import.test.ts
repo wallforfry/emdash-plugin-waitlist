@@ -132,6 +132,37 @@ describe("settings-import", () => {
     });
   });
 
+  test("reports any refused write as skipped, writes the others and answers 200", async () => {
+    const request = site.request({ siteName: "Acme", pendingTtlDays: 3, purgeSchedule: "0 4 * * *" });
+    const refusing = {
+      ...request,
+      settings: {
+        ...request.settings,
+        set: async (key: string, value: unknown) => {
+          if (key === "pendingTtlDays") throw new Error("disk full");
+          await request.settings.set(key, value);
+        },
+      },
+    };
+    const route = routes["settings-import"];
+    if (route === undefined) throw new Error("no route settings-import");
+    expect(await route.handler(refusing)).toEqual({
+      written: ["siteName", "purgeSchedule"],
+      skipped: [{ key: "pendingTtlDays", reason: "disk full" }],
+      dropped: [],
+    });
+    expect(await stored("siteName")).toBe("Acme");
+    expect(await stored("pendingTtlDays")).toBeNull();
+  });
+
+  test("names an empty locales list", async () => {
+    expect(await importSettings({ locales: [] })).toEqual({
+      written: [],
+      skipped: [{ key: "locales", reason: "locales is empty" }],
+      dropped: [],
+    });
+  });
+
   test("counts a key it cannot read as set, and skips it", async () => {
     site.settings.fail("siteName");
     const result = await importSettings({ siteName: "Acme", pendingTtlDays: 3 });
