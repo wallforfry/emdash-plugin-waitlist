@@ -34,7 +34,9 @@ The waiting list is configured from the EmDash admin, under Plugins > Waiting li
   Without it, a form behaves as in 0.1.
 - The package needs no variable of its own: a fresh site generates its signing secret on first use.
 - A private `settings-import` route fills the admin settings and texts from a 0.1 options object in one request.
-  It writes unset keys only, reports each skipped key with its reason, and lists the dropped `admin.*` texts.
+  It writes unset keys only, each with a compare-and-set, reports each skipped key with its reason, and lists
+  what it drops: `admin.*` texts, unknown text keys and unknown top-level options, `basePath` and `stylesheet`
+  included.
 - A Turnstile secret key that cannot be decrypted, for instance after `EMDASH_ENCRYPTION_KEY` changed, refuses
   sign-ups while a site key is set, rather than dropping the bot check. Confirm, unsubscribe, export and the
   admin keep working.
