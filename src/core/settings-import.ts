@@ -11,14 +11,12 @@ import {
   type Locale,
 } from "./settings.js";
 import { isRecord } from "./record.js";
-import { validateTexts } from "./texts.js";
+import { isVisitorMessageKey, validateTexts } from "./texts.js";
 
 /** One stored key the 0.1 options would fill: the value to write, or why it cannot be written. */
 export type Proposal = Readonly<{ key: string; ok: true; value: unknown } | { key: string; ok: false; reason: string }>;
 
 export type ImportPlan = Readonly<{ proposals: readonly Proposal[]; dropped: readonly string[] }>;
-
-const ADMIN_PREFIX = "admin.";
 
 const isLocale = (value: string): value is Locale => LOCALES.some((locale) => locale === value);
 
@@ -58,8 +56,8 @@ const proposeSiteKey = (turnstile: unknown): readonly Proposal[] => {
 const proposeTexts = (locale: Locale, raw: unknown): ImportPlan => {
   const key = `messages.${locale}`;
   const entries = isRecord(raw) ? Object.entries(raw) : [];
-  const validated = validateTexts(isRecord(raw) ? Object.fromEntries(entries.filter(([name]) => !name.startsWith(ADMIN_PREFIX))) : raw);
-  const dropped = entries.filter(([name]) => name.startsWith(ADMIN_PREFIX)).map(([name]) => `${key}.${name}`);
+  const validated = validateTexts(isRecord(raw) ? Object.fromEntries(entries.filter(([name]) => isVisitorMessageKey(name))) : raw);
+  const dropped = entries.filter(([name]) => !isVisitorMessageKey(name)).map(([name]) => `${key}.${name}`);
   if (!validated.ok) return { proposals: refuse(key, `${validated.field}: ${validated.reason}`), dropped };
   return { proposals: Object.keys(validated.texts).length === 0 ? [] : accept(key, validated.texts), dropped };
 };

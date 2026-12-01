@@ -52,6 +52,12 @@ describe("settings-import", () => {
     expect(await stored("messages.fr")).toEqual(frTexts);
   });
 
+  test("drops a text key the plugin does not know and keeps the others, as the reader does", async () => {
+    const result = await importSettings({ messages: { fr: { ...frTexts, "form.title": "Liste" } } });
+    expect(result).toEqual({ written: ["messages.fr"], skipped: [], dropped: ["messages.fr.form.title"] });
+    expect(await stored("messages.fr")).toEqual(frTexts);
+  });
+
   test.each([
     [{ locales: ["fr"] }, "fr"],
     [{ locales: ["en", "fr"], defaultLocale: "fr" }, "fr,en"],

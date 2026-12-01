@@ -121,7 +121,7 @@ The answer lists what was written, what was skipped and why, and what was droppe
   The same goes for a write EmDash refuses, and for a key that cannot be read, which is left untouched.
 - `locales` and `defaultLocale` become one Languages setting, with the default language first: `fr,en` above.
 - `admin.*` text overrides are dropped and listed in `dropped`: the admin pages are no longer editable. So is a
-  `messages` entry for a language the package does not ship.
+  text key the package does not know, and a `messages` entry for a language the package does not ship.
 - A body that is not a JSON object gives a 400.
 - The route also accepts `turnstileSecretKey`. Step 4 enters it in the admin instead, so the secret stays out of
   shell history and JSON files.
