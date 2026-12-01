@@ -1,25 +1,16 @@
-import type { PluginContext, SettingField } from "emdash";
+import { getI18nConfig, type PluginContext, type SettingField } from "emdash";
+import { siteLanguages, type SiteLanguages } from "../core/locales.js";
 import {
-  DEFAULT_LOCALE,
   DEFAULT_PENDING_TTL_DAYS,
   DEFAULT_PURGE_SCHEDULE,
   PENDING_TTL_DAYS_RANGE,
   isUnset,
-  LOCALE_CHOICES,
   readRawSettings,
   readSettings,
-  type Locale,
   type SettingKey,
   type Settings,
+  type StoredSettings,
 } from "../core/settings.js";
-import { resolveMessages } from "../messages/index.js";
-
-const ADMIN_TEXTS = resolveMessages("en", undefined);
-
-/** The language's name in English, the language of every EmDash admin label this plugin declares. */
-export const localeLabel = (locale: Locale): string => ADMIN_TEXTS[`admin.texts.${locale}`];
-
-const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * No field declares a `default`: EmDash's form would write it back on the first save, freezing the package's
@@ -30,12 +21,6 @@ export const SETTINGS_SCHEMA: Record<SettingKey, SettingField> = {
     type: "string",
     label: "Site name",
     description: "Named in the form, the mail and the pages. Default: the EmDash site title, then the host name.",
-  },
-  locales: {
-    type: "select",
-    label: "Languages",
-    description: `The languages offered; the first one is the default. Default: ${localeLabel(DEFAULT_LOCALE)}.`,
-    options: LOCALE_CHOICES.map((choice) => ({ value: choice.join(","), label: listFormat.format(choice.map(localeLabel)) })),
   },
   replyTo: {
     type: "email",
@@ -74,9 +59,13 @@ export const TURNSTILE_SECRET_UNREADABLE =
 const UNSET: TurnstileSecret = { kind: "unset" };
 const UNREADABLE: TurnstileSecret = { kind: "unreadable" };
 
-export type LoadedSettings = Readonly<{ settings: Settings; turnstileSecret: TurnstileSecret }>;
+export type LoadedSettings = Readonly<{ settings: Settings; stored: StoredSettings; turnstileSecret: TurnstileSecret }>;
 
 export type SettingsContext = Readonly<Pick<PluginContext, "settings" | "site" | "log">>;
+
+/** The site's languages as EmDash's middleware recorded them from the Astro config. */
+export const languagesOf = (ctx: Pick<SettingsContext, "site">): SiteLanguages =>
+  siteLanguages({ i18n: getI18nConfig(), siteLocale: ctx.site.locale });
 
 const readTurnstileSecret = async (ctx: SettingsContext): Promise<TurnstileSecret> => {
   try {
@@ -92,16 +81,18 @@ const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url).host :
 
 /** Read on every call, so a change saved in the admin applies to the next request. */
 export const loadSettings = async (ctx: SettingsContext): Promise<LoadedSettings> => {
+  const languages = languagesOf(ctx);
   const [{ raw, unreadable }, turnstileSecret] = await Promise.all([
-    readRawSettings((key) => ctx.settings.get<unknown>(key)),
+    readRawSettings((key) => ctx.settings.get<unknown>(key), languages.locales),
     readTurnstileSecret(ctx),
   ]);
   if (unreadable.length > 0) ctx.log.warn(`Unreadable waitlist settings, defaults used: ${unreadable.join(", ")}`);
-  const { settings, dropped } = readSettings(raw, {
+  const { settings, stored, dropped } = readSettings(raw, {
     name: ctx.site.name,
     host: hostOf(ctx.site.url),
     turnstileSecretSet: turnstileSecret.kind !== "unset",
+    languages,
   });
   if (dropped.length > 0) ctx.log.warn(`Invalid waitlist settings, defaults used: ${dropped.join(", ")}`);
-  return { settings, turnstileSecret };
+  return { settings, stored, turnstileSecret };
 };

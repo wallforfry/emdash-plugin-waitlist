@@ -7,7 +7,7 @@ import { handleConfirm, handleUnsubscribe } from "../../src/plugin/link-handlers
 import { policyOf } from "../../src/plugin/policy.js";
 import { handleSubscribe, type SubscribeDeps } from "../../src/plugin/subscribe-handler.js";
 import { memoryStore } from "./memory-store.js";
-import { settingsOf } from "./settings-fixture.js";
+import { EN_FR, settingsOf } from "./settings-fixture.js";
 
 const SECRET = "s".repeat(32);
 const STORED = { ok: true, secret: SECRET } as const;
@@ -16,7 +16,7 @@ const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-const BILINGUAL = settingsOf({ locales: "en,fr" });
+const BILINGUAL = settingsOf({}, false, EN_FR);
 
 const form = (fields: Readonly<Record<string, string>>) =>
   Object.entries(fields).map(([name, value]) => ({ name, value }));

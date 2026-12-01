@@ -2,7 +2,7 @@ import { MAX_EMAIL_LENGTH } from "../core/email-address.js";
 import { DEFAULT_FORM_ANCHOR, formAnchor, readFeedback, type FieldError } from "../core/feedback.js";
 import { ROUTE_PREFIX } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
-import type { Locale, Settings } from "../core/settings.js";
+import type { Settings } from "../core/settings.js";
 import { safeReturnPath, SUBSCRIBE_FIELDS } from "../core/subscribe-form.js";
 import { formatMessage, resolveMessages } from "../messages/index.js";
 
@@ -26,7 +26,7 @@ export type FormFeedback = Readonly<{ ok: true; text: string } | { ok: false; fi
 export type FormModel = Readonly<{
   /** Id of the element the form sits under, so the redirect lands back on it. */
   anchor: string;
-  lang: Locale;
+  lang: string;
   action: string;
   fields: typeof SUBSCRIBE_FIELDS;
   maxEmailLength: number;
@@ -35,7 +35,7 @@ export type FormModel = Readonly<{
   feedback: FormFeedback | null;
   turnstile: Readonly<{
     siteKey: string;
-    language: Locale;
+    language: string;
     scriptUrl: string;
     fallbackMs: number;
     callbacks: typeof TURNSTILE_CALLBACKS;

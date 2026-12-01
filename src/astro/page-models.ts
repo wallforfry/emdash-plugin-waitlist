@@ -7,7 +7,7 @@ import {
   type LinkResult,
 } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
-import type { Locale, Settings } from "../core/settings.js";
+import type { Settings } from "../core/settings.js";
 import { formatMessage, resolveMessages } from "../messages/index.js";
 import type { Messages } from "../messages/index.js";
 import type { BuildOptions } from "../options.js";
@@ -26,7 +26,7 @@ const localized = (requested: string | null, settings: Settings) => {
 };
 
 export type LinkPageModel = Readonly<{
-  lang: Locale;
+  lang: string;
   title: string;
   heading: string;
   lead: string;
@@ -61,7 +61,7 @@ export const linkPageModel = (
 };
 
 export type DonePageModel = Readonly<{
-  lang: Locale;
+  lang: string;
   title: string;
   message: string;
   back: Readonly<{ label: string; href: string }>;

@@ -6,7 +6,7 @@ import { runMigrations } from "emdash/db";
 import { createDialect } from "emdash/db/sqlite";
 import { Kysely } from "kysely";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { loadPageSettings, siteTitleFrom } from "../../src/astro/settings.js";
+import { loadPageSettings, siteOptionsFrom } from "../../src/astro/settings.js";
 import { loadSettings } from "../../src/plugin/settings.js";
 import { fakeSite } from "../unit/fake-context.js";
 
@@ -35,8 +35,17 @@ const pluginSideName = async (title: string) => {
   return (await loadSettings({ ...ctx, site: { ...ctx.site, name: title } })).settings.siteName;
 };
 
+const siteTitleFrom = async (reader: OptionsRepository): Promise<string> => (await siteOptionsFrom(reader)).title;
+
 const pageSideName = async () =>
-  (await loadPageSettings(async () => undefined, { name: await siteTitleFrom(options), host: "acme.test", turnstileSecretSet: false })).siteName;
+  (
+    await loadPageSettings(async () => undefined, {
+      name: await siteTitleFrom(options),
+      host: "acme.test",
+      turnstileSecretSet: false,
+      languages: { locales: ["en"], defaultLocale: "en" },
+    })
+  ).siteName;
 
 describe("the default site name, read from EmDash's options table", () => {
   test("only the setup wizard's title is set: both sides use it", async () => {
@@ -60,4 +69,10 @@ describe("the default site name, read from EmDash's options table", () => {
 
   test("no title at all names the site after its host", async () =>
     expect(await pageSideName()).toBe("acme.test"));
+
+  test("the site locale is the one EmDash gives the plugin as ctx.site.locale", async () => {
+    expect((await siteOptionsFrom(options)).locale).toBeUndefined();
+    await options.set("emdash:locale", "fr");
+    expect((await siteOptionsFrom(options)).locale).toBe("fr");
+  });
 });

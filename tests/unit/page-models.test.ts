@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { formModel, TURNSTILE_SCRIPT_URL } from "../../src/astro/form-model.js";
 import { donePageModel, linkPageModel, PAGE_HEADERS } from "../../src/astro/page-models.js";
-import { settingsOf } from "./settings-fixture.js";
+import { EN_FR, settingsOf } from "./settings-fixture.js";
 
-const settings = settingsOf({ locales: "en,fr" });
+const settings = settingsOf({}, false, EN_FR);
 const build = { basePath: "/waitlist" };
 const query = (search: string) => new URLSearchParams(search);
 
@@ -94,7 +94,7 @@ describe("donePageModel", () => {
   });
 
   test("a locale outside the configured ones falls back to the default", () =>
-    expect(donePageModel(query("r=confirmed&l=fr"), settingsOf({ locales: "en" }), build).lang).toBe(
+    expect(donePageModel(query("r=confirmed&l=fr"), settingsOf(), build).lang).toBe(
       "en",
     ));
 });
@@ -157,7 +157,7 @@ describe("formModel", () => {
   test("carries the Turnstile widget settings only when enabled", () =>
     expect(
       formModel({
-        settings: settingsOf({ locales: "en,fr", turnstileSiteKey: "0x4AAA" }, true),
+        settings: settingsOf({ turnstileSiteKey: "0x4AAA" }, true, EN_FR),
         url,
         locale: "fr",
       }).turnstile,

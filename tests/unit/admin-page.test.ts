@@ -23,7 +23,7 @@ const DAY = 86_400_000;
 const ENDPOINT = "https://example.test/_emdash/api/plugins/waitlist/export-download";
 const SETTINGS = settingsOf();
 const POLICY = policyOf(SETTINGS, SECRET);
-const MESSAGES = resolveMessages("en", undefined);
+const MESSAGES = resolveMessages("en", {});
 
 let store: ReturnType<typeof memoryStore>;
 beforeEach(() => {

@@ -22,26 +22,26 @@ export type WaitlistOptions = Readonly<{ basePath?: string; stylesheet?: string 
 
 export type BuildOptions = Readonly<{ basePath: string; stylesheet?: string }>;
 
-const SETTINGS = "Settings";
+const admin = (tab: string): string => `the EmDash admin (Waitlist > ${tab})`;
+const I18N = "the site's Astro config (i18n.locales and i18n.defaultLocale)";
 
-/** The 0.1 options that now live in the admin, with the admin page that replaces each. */
+/** The 0.1 options that now live elsewhere, with where each one went. */
 const MOVED = {
-  siteName: { page: SETTINGS, hint: "" },
-  locales: { page: SETTINGS, hint: "" },
-  defaultLocale: { page: SETTINGS, hint: ": the first of locales is the default" },
-  messages: { page: "Texts", hint: "" },
-  pendingTtlDays: { page: SETTINGS, hint: "" },
-  turnstile: { page: SETTINGS, hint: ": turnstileSiteKey and turnstileSecretKey" },
-  replyTo: { page: SETTINGS, hint: "" },
-  purgeSchedule: { page: SETTINGS, hint: "" },
-} satisfies Readonly<Record<string, Readonly<{ page: string; hint: string }>>>;
+  siteName: admin("Settings"),
+  locales: I18N,
+  defaultLocale: I18N,
+  messages: admin("Texts"),
+  pendingTtlDays: admin("Settings"),
+  turnstile: `${admin("Settings")}: Turnstile site key and secret key`,
+  replyTo: admin("Settings"),
+  purgeSchedule: admin("Settings"),
+} satisfies Readonly<Record<string, string>>;
 
 type MovedOptionKey = keyof typeof MOVED;
 
 const isMovedKey = (key: string): key is MovedOptionKey => Object.hasOwn(MOVED, key);
 
-const movedLine = (key: MovedOptionKey): string =>
-  `${key} moved to the EmDash admin (Plugins > Waiting list > ${MOVED[key].page})${MOVED[key].hint}`;
+const movedLine = (key: MovedOptionKey): string => `${key} moved to ${MOVED[key]}`;
 
 const formatIssue = (issue: z.core.$ZodIssue): string =>
   `${issue.path.length > 0 ? issue.path.join(".") : "options"}: ${issue.message}`;

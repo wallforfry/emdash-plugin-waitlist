@@ -62,6 +62,7 @@ const pageSide = async (key: string | undefined) => {
     name: "Acme",
     host: "acme.test",
     turnstileSecretSet: await turnstileSecretStored(options),
+    languages: { locales: ["en"], defaultLocale: "en" },
   });
 };
 

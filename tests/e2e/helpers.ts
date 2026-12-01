@@ -66,7 +66,6 @@ export const putSettings = async (request: APIRequestContext, values: SettingVal
 /** The settings each server starts its tests with. */
 export const seededSettings = ({ turnstile }: FixtureServer): SettingValues => ({
   siteName: SITE_NAME,
-  locales: "en,fr",
   ...(turnstile ? { turnstileSiteKey: TURNSTILE_TEST.siteKey, turnstileSecretKey: TURNSTILE_TEST.secretKey } : {}),
 });
 

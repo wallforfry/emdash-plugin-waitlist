@@ -29,20 +29,17 @@ describe("resolveOptions", () => {
     expect(() => resolveOptions({ basePath: "x", stylesheet: "y" })).toThrow(/basePath[\s\S]*stylesheet/));
 });
 
-describe("0.1 options moved to the EmDash admin", () => {
-  test.each(["siteName", "locales", "pendingTtlDays", "turnstile", "replyTo", "purgeSchedule"])(
-    "%s names its settings page",
-    (key) =>
-      expect(() => resolveOptions({ [key]: "x" })).toThrow(
-        `${key} moved to the EmDash admin (Plugins > Waiting list > Settings`,
-      ),
+describe("0.1 options moved out of the integration", () => {
+  test.each(["siteName", "pendingTtlDays", "turnstile", "replyTo", "purgeSchedule"])(
+    "%s names its settings tab",
+    (key) => expect(() => resolveOptions({ [key]: "x" })).toThrow(`${key} moved to the EmDash admin (Waitlist > Settings)`),
   );
-  test("messages names the Texts page", () =>
-    expect(() => resolveOptions({ messages: {} })).toThrow(
-      "messages moved to the EmDash admin (Plugins > Waiting list > Texts)",
+  test("messages names the Texts tab", () =>
+    expect(() => resolveOptions({ messages: {} })).toThrow("messages moved to the EmDash admin (Waitlist > Texts)"));
+  test.each(["locales", "defaultLocale"])("%s points to the site's i18n config", (key) =>
+    expect(() => resolveOptions({ [key]: "fr" })).toThrow(
+      `${key} moved to the site's Astro config (i18n.locales and i18n.defaultLocale)`,
     ));
-  test("defaultLocale points to locales", () =>
-    expect(() => resolveOptions({ defaultLocale: "fr" })).toThrow(/defaultLocale moved to the EmDash admin.*locales/));
   test("a moved key is reported with the other invalid fields", () =>
     expect(() => resolveOptions({ siteName: "Acme", basePath: "x" })).toThrow(
       /siteName moved to the EmDash admin[\s\S]*basePath/,

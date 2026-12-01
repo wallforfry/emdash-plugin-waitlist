@@ -9,7 +9,7 @@ const base = {
   locale: "en",
   confirmToken: "tok-c",
   unsubscribeToken: "tok-u",
-  messages: resolveMessages("en", undefined),
+  messages: resolveMessages("en", {}),
   siteName: "Example",
   days: 7,
 } as const;
@@ -54,7 +54,7 @@ describe("buildConfirmationEmail", () => {
   });
 
   test("uses the French copy", () => {
-    const fr = buildConfirmationEmail({ ...base, locale: "fr", messages: resolveMessages("fr", undefined) });
+    const fr = buildConfirmationEmail({ ...base, locale: "fr", messages: resolveMessages("fr", {}) });
     expect(fr.subject).not.toBe(email.subject);
     expect(fr.text).toContain("/waitlist/confirm?t=tok-c&l=fr");
   });

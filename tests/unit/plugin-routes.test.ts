@@ -1,13 +1,21 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import type { I18nConfig } from "emdash";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { subscriberId } from "../../src/core/tokens.js";
 import { createRoutes } from "../../src/plugin/routes.js";
 import { createSecretSource } from "../../src/plugin/secret.js";
 import { confirmedSubscriber, fakeSite, formInput } from "./fake-context.js";
 
+const i18n = vi.hoisted(() => {
+  const state: { config: I18nConfig | null } = { config: null };
+  return state;
+});
+vi.mock("emdash", async (original) => ({ ...(await original<typeof import("emdash")>()), getI18nConfig: () => i18n.config }));
+
 let site: ReturnType<typeof fakeSite>;
 let routes: ReturnType<typeof createRoutes>;
 
 beforeEach(() => {
+  i18n.config = null;
   site = fakeSite();
   routes = createRoutes({ basePath: "/waitlist" }, createSecretSource());
 });
@@ -174,7 +182,7 @@ describe("the admin page", () => {
   });
 
   test("words the undecryptable Turnstile secret banner in the admin's language", async () => {
-    await site.settings.access.set("locales", "fr,en");
+    i18n.config = { locales: ["fr", "en"], defaultLocale: "fr" };
     await site.settings.access.set("turnstileSiteKey", "site-key");
     site.settings.fail("turnstileSecretKey");
     expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
@@ -193,7 +201,7 @@ describe("the admin page", () => {
   });
 
   test("follows the first configured language", async () => {
-    await site.settings.access.set("locales", "fr,en");
+    i18n.config = { locales: ["fr", "en"], defaultLocale: "fr" };
     expect(property(await call("admin", { type: "page_load", page: "/" }), "blocks")).toContainEqual({
       type: "header",
       text: "Liste d'attente",

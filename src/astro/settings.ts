@@ -1,12 +1,13 @@
-import { getPluginSetting, OptionsRepository } from "emdash";
+import { getI18nConfig, getPluginSetting, OptionsRepository } from "emdash";
 import { getDb } from "emdash/runtime";
 import { PLUGIN_ID } from "../core/links.js";
+import { siteLanguages } from "../core/locales.js";
 import { isUnset, readRawSettings, readSettings, type Settings, type SiteFacts } from "../core/settings.js";
 
 export type SettingReader = (key: string) => Promise<unknown>;
 
 export const loadPageSettings = async (read: SettingReader, site: SiteFacts): Promise<Settings> =>
-  readSettings((await readRawSettings(read)).raw, site).settings;
+  readSettings((await readRawSettings(read, site.languages.locales)).raw, site).settings;
 
 export type OptionsReader = Readonly<{
   get: (name: string) => Promise<unknown>;
@@ -23,25 +24,29 @@ const TURNSTILE_SECRET_OPTION = `plugin:${PLUGIN_ID}:settings:turnstileSecretKey
 export const turnstileSecretStored = async (options: OptionsReader): Promise<boolean> =>
   !isUnset(await options.get(TURNSTILE_SECRET_OPTION));
 
+const text = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? value : undefined);
+
+export type SiteOptions = Readonly<{ title: string; locale: string | undefined }>;
+
 /**
- * The pair and the order EmDash uses for `ctx.site.name`: the General settings title, then the title the setup
- * wizard records. `getSiteSetting("title")` reads only the first, which the wizard never writes.
+ * What EmDash reads for `ctx.site`: the title from the General settings, then the one the setup wizard records,
+ * and the site locale. `getSiteSetting("title")` reads only the first title, which the wizard never writes.
  */
-export const siteTitleFrom = async (options: OptionsReader): Promise<string> => {
-  const titles = await options.getMany(["site:title", "emdash:site_title"]);
-  const title = [titles.get("site:title"), titles.get("emdash:site_title")].find(
-    (value): value is string => typeof value === "string" && value !== "",
-  );
-  return title ?? "";
+export const siteOptionsFrom = async (options: OptionsReader): Promise<SiteOptions> => {
+  const values = await options.getMany(["site:title", "emdash:site_title", "emdash:locale"]);
+  return {
+    title: text(values.get("site:title")) ?? text(values.get("emdash:site_title")) ?? "",
+    locale: text(values.get("emdash:locale")),
+  };
 };
 
 const optionsRepository = async (): Promise<OptionsReader> => new OptionsRepository(await getDb());
 
-const siteTitle = async (): Promise<string> => {
+const siteOptions = async (): Promise<SiteOptions> => {
   try {
-    return await siteTitleFrom(await optionsRepository());
+    return await siteOptionsFrom(await optionsRepository());
   } catch {
-    return "";
+    return { title: "", locale: undefined };
   }
 };
 
@@ -56,6 +61,11 @@ const turnstileSecretSet = async (): Promise<boolean> => {
 
 /** Read at every render, so a change saved in the admin shows on the next page view. */
 export const currentPageSettings = async (url: URL): Promise<Settings> => {
-  const [name, secretSet] = await Promise.all([siteTitle(), turnstileSecretSet()]);
-  return loadPageSettings((key) => getPluginSetting(PLUGIN_ID, key), { name, host: url.host, turnstileSecretSet: secretSet });
+  const [site, secretSet] = await Promise.all([siteOptions(), turnstileSecretSet()]);
+  return loadPageSettings((key) => getPluginSetting(PLUGIN_ID, key), {
+    name: site.title,
+    host: url.host,
+    turnstileSecretSet: secretSet,
+    languages: siteLanguages({ i18n: getI18nConfig(), siteLocale: site.locale }),
+  });
 };

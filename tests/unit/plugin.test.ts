@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import pkg from "../../package.json" with { type: "json" };
 import { readSettings, SETTING_KEYS } from "../../src/core/settings.js";
 import { createPlugin } from "../../src/plugin/index.js";
+import { ENGLISH_ONLY } from "./settings-fixture.js";
 
 const plugin = createPlugin({ basePath: "/waitlist" });
 const route = (name: string) => {
@@ -24,7 +25,7 @@ describe("createPlugin", () => {
       { path: "/texts", label: "Texts", icon: "text" },
     ]));
 
-  test("contributes the waiting list form block to the editor", () =>
+  test("contributes the waiting list form block to the editor, with no language list without i18n", () =>
     expect(plugin.admin.portableTextBlocks).toEqual([
       {
         type: "waitlistForm",
@@ -38,11 +39,10 @@ describe("createPlugin", () => {
             action_id: "locale",
             label: "Language",
             options: [
+              { value: "page", label: "Page language" },
               { value: "default", label: "Site default" },
-              { value: "en", label: "English" },
-              { value: "fr", label: "French" },
             ],
-            initial_value: "default",
+            initial_value: "page",
           },
           { type: "text_input", action_id: "returnTo", label: "Return path", placeholder: "/thanks" },
         ],
@@ -58,32 +58,15 @@ describe("createPlugin", () => {
     });
   });
 
-  test("offers the four language choices, the first one being the default", () =>
-    expect(plugin.admin.settingsSchema?.["locales"]).toMatchObject({
-      type: "select",
-      description: "The languages offered; the first one is the default. Default: English.",
-      options: [
-        { value: "en", label: "English" },
-        { value: "fr", label: "French" },
-        { value: "en,fr", label: "English and French" },
-        { value: "fr,en", label: "French and English" },
-      ],
-    }));
-
-  test("every language choice is one the reader accepts", () => {
-    const field = plugin.admin.settingsSchema?.["locales"];
-    const values = field?.type === "select" ? field.options.map((option) => option.value) : [];
-    expect(values).toHaveLength(4);
-    values.forEach((locales) =>
-      expect(readSettings({ locales }, { name: "Acme", host: "acme.test", turnstileSecretSet: false }).dropped).toEqual([]),
-    );
-  });
+  test("no longer declares the locales setting: the languages are the site's", () =>
+    expect(Object.keys(plugin.admin.settingsSchema ?? {})).not.toContain("locales"));
 
   test("the purge delay field states and enforces the range the reader accepts", () => {
     const field = plugin.admin.settingsSchema?.["pendingTtlDays"];
     expect(field).toMatchObject({ type: "number", min: 1, max: 90, description: "From 1 to 90. Default: 7." });
     const dropped = (pendingTtlDays: number) =>
-      readSettings({ pendingTtlDays }, { name: "Acme", host: "acme.test", turnstileSecretSet: false }).dropped;
+      readSettings({ pendingTtlDays }, { name: "Acme", host: "acme.test", turnstileSecretSet: false, languages: ENGLISH_ONLY })
+        .dropped;
     expect([dropped(1), dropped(90), dropped(0), dropped(91)]).toEqual([[], [], ["pendingTtlDays"], ["pendingTtlDays"]]);
   });
 

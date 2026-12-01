@@ -1,5 +1,6 @@
+import type { I18nConfig } from "emdash";
 import { validateBlockResponse } from "@emdash-cms/blocks/server";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_TEXT_LENGTH, VISITOR_MESSAGE_KEYS } from "../../src/core/texts.js";
 import { en } from "../../src/messages/en.js";
 import { fr } from "../../src/messages/fr.js";
@@ -9,10 +10,17 @@ import { createSecretSource } from "../../src/plugin/secret.js";
 import { refusalMessage } from "../../src/plugin/texts-page.js";
 import { fakeSite } from "./fake-context.js";
 
+const i18n = vi.hoisted(() => {
+  const state: { config: I18nConfig | null } = { config: null };
+  return state;
+});
+vi.mock("emdash", async (original) => ({ ...(await original<typeof import("emdash")>()), getI18nConfig: () => i18n.config }));
+
 let site: ReturnType<typeof fakeSite>;
 let routes: ReturnType<typeof createRoutes>;
 
 beforeEach(() => {
+  i18n.config = null;
   site = fakeSite();
   routes = createRoutes({ basePath: "/waitlist" }, createSecretSource());
 });
@@ -108,7 +116,7 @@ describe("the Texts page", () => {
   });
 
   test("lists the offered languages and opens on the default one", async () => {
-    await site.settings.access.set("locales", "fr,en");
+    i18n.config = { locales: ["fr", "en"], defaultLocale: "fr" };
     const page = await admin(LOAD);
     const select = blocksOf(page)
       .flatMap((block) => {
@@ -119,14 +127,14 @@ describe("the Texts page", () => {
     expect(property(select, "type")).toBe("select");
     expect(property(select, "initial_value")).toBe("fr");
     expect(property(select, "options")).toEqual([
-      { value: "fr", label: "Français" },
-      { value: "en", label: "Anglais" },
+      { value: "fr", label: "fr" },
+      { value: "en", label: "en" },
     ]);
     expect(property(fieldOf(page, "form.submit"), "placeholder")).toBe(fr["form.submit"]);
   });
 
   test("switches to the chosen language", async () => {
-    await site.settings.access.set("locales", "en,fr");
+    i18n.config = { locales: ["en", "fr"], defaultLocale: "en" };
     const page = await admin(chooseLocale("fr"));
     expect(fieldsOf(page).map((field) => property(field, "placeholder"))).toEqual(VISITOR_MESSAGE_KEYS.map((key) => fr[key]));
   });
@@ -153,7 +161,7 @@ describe("saving texts", () => {
   });
 
   test("saves the language the form was rendered for", async () => {
-    await site.settings.access.set("locales", "en,fr");
+    i18n.config = { locales: ["en", "fr"], defaultLocale: "en" };
     const page = await admin(chooseLocale("fr"));
     await admin(formSubmit(formBlockId(page), { "form.submit": "Prévenez-moi" }));
     expect(await site.settings.access.get("messages.fr")).toEqual({ "form.submit": "Prévenez-moi" });
@@ -172,8 +180,8 @@ describe("saving texts", () => {
     expect(formBlockId(refused)).toBe(formBlockId(page));
   });
 
-  test("words a refusal in the site's default language only", async () => {
-    await site.settings.access.set("locales", "fr,en");
+  test("words a refusal in the site's default language", async () => {
+    i18n.config = { locales: ["fr", "en"], defaultLocale: "fr" };
     const page = await admin(LOAD);
     const refused = await admin(formSubmit(formBlockId(page), { "email.body": "Bonjour {confirmUrl}" }));
     expect(property(property(refused, "toast"), "message")).toBe(
@@ -196,9 +204,9 @@ describe("saving texts", () => {
   });
 
   test("writes nothing for a language the site stopped offering", async () => {
-    await site.settings.access.set("locales", "en,fr");
+    i18n.config = { locales: ["en", "fr"], defaultLocale: "en" };
     const page = await admin(chooseLocale("fr"));
-    await site.settings.access.set("locales", "en");
+    i18n.config = { locales: ["en"], defaultLocale: "en" };
     const refused = await admin(formSubmit(formBlockId(page), { "form.submit": "Prévenez-moi" }));
     expect(await site.settings.access.get("messages.fr")).toBeNull();
     expect(property(refused, "toast")).toMatchObject({ type: "error" });
@@ -224,7 +232,7 @@ describe("resetting a language", () => {
   });
 
   test("leaves the other language alone", async () => {
-    await site.settings.access.set("locales", "en,fr");
+    i18n.config = { locales: ["en", "fr"], defaultLocale: "en" };
     await site.settings.access.set("messages.fr", { "form.submit": "Prévenez-moi" });
     await admin(reset("en"));
     expect(await site.settings.access.get("messages.fr")).toEqual({ "form.submit": "Prévenez-moi" });
@@ -240,7 +248,7 @@ describe("the admin route", () => {
 });
 
 describe("refusalMessage", () => {
-  const messages = resolveMessages("en", undefined);
+  const messages = resolveMessages("en", {});
   test("names a key the form does not show as it came", () =>
     expect(refusalMessage(messages, "en", { field: "nope", reason: "unknown-key" })).toBe(
       'Nothing saved: "nope" is not an editable text.',

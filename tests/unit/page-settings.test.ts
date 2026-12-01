@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { loadPageSettings, turnstileSecretStored } from "../../src/astro/settings.js";
 
-const SITE = { name: "Acme", host: "acme.test", turnstileSecretSet: false };
+const SITE = {
+  name: "Acme",
+  host: "acme.test",
+  turnstileSecretSet: false,
+  languages: { locales: ["en"], defaultLocale: "en" },
+};
 
 const reader =
   (values: Readonly<Record<string, unknown>>, failing: readonly string[] = []) =>
@@ -43,13 +48,20 @@ describe("loadPageSettings", () => {
   test("a site without a title is named after its host", async () =>
     expect((await loadPageSettings(reader({}), { ...SITE, name: "" })).siteName).toBe("acme.test"));
 
-  test("stored values and texts reach the result", async () => {
+  test("stored values and the texts of every site language reach the result", async () => {
+    const asked: string[] = [];
+    const values = { siteName: "Zephyr", "messages.fr": { "form.submit": "Hop" }, "messages.de": { "form.submit": "Los" } };
     const settings = await loadPageSettings(
-      reader({ siteName: "Zephyr", locales: "fr,en", "messages.fr": { "form.submit": "Hop" } }),
-      SITE,
+      async (key) => {
+        asked.push(key);
+        return reader(values)(key);
+      },
+      { ...SITE, languages: { locales: ["fr", "de"], defaultLocale: "fr" } },
     );
-    expect(settings).toMatchObject({ siteName: "Zephyr", locales: ["fr", "en"], defaultLocale: "fr" });
-    expect(settings.messages.fr).toEqual({ "form.submit": "Hop" });
+    expect(settings).toMatchObject({ siteName: "Zephyr", locales: ["fr", "de"], defaultLocale: "fr" });
+    expect(settings.messages).toEqual({ fr: { "form.submit": "Hop" }, de: { "form.submit": "Los" } });
+    expect(asked).toEqual(expect.arrayContaining(["messages.fr", "messages.de"]));
+    expect(asked).not.toContain("messages.en");
   });
 
   test("a key that cannot be read falls back to its default", async () =>

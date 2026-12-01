@@ -10,6 +10,7 @@ const list = waitlist({ stylesheet: "/waitlist-test.css" });
 
 export default defineConfig({
   output: "server",
+  i18n: { locales: ["en", "fr", "de"], defaultLocale: "en" },
   adapter: node({ mode: "standalone" }),
   integrations: [
     react(),

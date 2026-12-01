@@ -1,6 +1,6 @@
 import type { SettingsAccess } from "emdash";
 import { servedLocale } from "../core/locales.js";
-import type { Locale, Settings } from "../core/settings.js";
+import type { Settings } from "../core/settings.js";
 import { validateTexts, type TextOverrides } from "../core/texts.js";
 import type { Messages } from "../messages/index.js";
 import type { Toast } from "./admin-page.js";
@@ -13,9 +13,9 @@ export type TextsDeps = Readonly<{
   messages: Messages;
 }>;
 
-type Outcome = Readonly<{ locale: Locale; stored: TextOverrides; toast?: Toast }>;
+type Outcome = Readonly<{ locale: string; stored: TextOverrides; toast?: Toast }>;
 
-const storedOf = (current: Settings, locale: Locale): TextOverrides => current.messages[locale] ?? {};
+const storedOf = (current: Settings, locale: string): TextOverrides => current.messages[locale] ?? {};
 
 const perform = async ({ settings, current, messages }: TextsDeps, interaction: TextsInteraction): Promise<Outcome> => {
   if (interaction.type === "load") return { locale: current.defaultLocale, stored: storedOf(current, current.defaultLocale) };
@@ -29,7 +29,7 @@ const perform = async ({ settings, current, messages }: TextsDeps, interaction: 
   }
   const validated = validateTexts(interaction.values);
   if (!validated.ok) {
-    return { ...unchanged, toast: { type: "error", message: refusalMessage(messages, current.defaultLocale, validated) } };
+    return { ...unchanged, toast: { type: "error", message: refusalMessage(messages, "en", validated) } };
   }
   await settings.set(`messages.${locale}`, validated.texts);
   return { locale, stored: validated.texts, toast: { type: "success", message: messages["admin.texts.saved"] } };

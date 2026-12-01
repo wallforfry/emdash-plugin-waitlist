@@ -1,6 +1,8 @@
 import { sha256Hex } from "../core/crypto.js";
 import { isRecord } from "../core/record.js";
-import { LOCALES, type Locale } from "../core/settings.js";
+import { isLocaleTag } from "../core/locales.js";
+
+type Locale = string;
 import { isVisitorMessageKey, VISITOR_MESSAGE_KEYS, type TextOverrides, type TextsRefusal, type VisitorMessageKey } from "../core/texts.js";
 import { formatMessage, resolveMessages, type Messages } from "../messages/index.js";
 import type { Toast } from "./admin-page.js";
@@ -23,7 +25,7 @@ const FORM_ID_PREFIX = "texts.form:";
 const property = (value: unknown, name: string): unknown =>
   typeof value === "object" && value !== null && name in value ? Reflect.get(value, name) : undefined;
 
-const asLocale = (value: unknown): Locale | undefined => LOCALES.find((locale) => locale === value);
+const asLocale = (value: unknown): Locale | undefined => (isLocaleTag(value) ? value : undefined);
 
 /**
  * The admin keeps a form's values in client state keyed by its `block_id`, and its inputs are uncontrolled: only a
@@ -106,14 +108,14 @@ const localeSelect = ({ messages, locales, locale }: TextsView) => ({
       type: "select",
       action_id: TEXTS_ACTION.locale,
       label: messages["admin.texts.language"],
-      options: locales.map((value) => ({ value, label: messages[`admin.texts.${value}`] })),
+      options: locales.map((value) => ({ value, label: value })),
       initial_value: locale,
     },
   ],
 });
 
 const textsForm = ({ messages, locale, stored }: TextsView) => {
-  const bundled = resolveMessages(locale, undefined);
+  const bundled = resolveMessages(locale, {});
   return {
     type: "form",
     block_id: formBlockId(locale, stored),

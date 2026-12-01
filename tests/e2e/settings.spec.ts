@@ -55,7 +55,7 @@ test("a site name saved through the settings API shows in the next form and mail
 const bodyRefusal = (body: string): string => {
   const validated = validateTexts({ "email.body": body });
   if (validated.ok) throw new Error(`${body} is a valid mail body`);
-  return refusalMessage(resolveMessages("en", undefined), "en", validated);
+  return refusalMessage(resolveMessages("en", {}), "en", validated);
 };
 
 test("the Texts page saves a button label, and refuses a mail body without its links", async ({ page }) => {

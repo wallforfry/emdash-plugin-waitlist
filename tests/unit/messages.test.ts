@@ -24,8 +24,20 @@ describe("resolveMessages", () => {
   });
   test("overrides of another locale are ignored", () =>
     expect(resolveMessages("fr", { en: { "form.submit": "Join" } })["form.submit"]).toBe(fr["form.submit"]));
-  test("an unknown locale falls back to English", () =>
-    expect(resolveMessages("de", undefined)).toEqual(en));
+  test("a language without bundled copy falls back to English", () =>
+    expect(resolveMessages("de", {})).toEqual(en));
+  test("a regional variant reads the copy of its language", () =>
+    expect(resolveMessages("fr-CA", {})).toEqual(fr));
+  test("an override applies to its exact language only", () => {
+    const overrides = { "fr-CA": { "form.submit": "Allez" }, de: { "form.submit": "Los" } };
+    expect(resolveMessages("fr-CA", overrides)["form.submit"]).toBe("Allez");
+    expect(resolveMessages("fr", overrides)["form.submit"]).toBe(fr["form.submit"]);
+    expect(resolveMessages("de", overrides)).toEqual({ ...en, "form.submit": "Los" });
+  });
+  test("the order is: override, bundled copy of the language, bundled English", () => {
+    const messages = resolveMessages("de", { de: { "form.submit": "Los" } });
+    expect([messages["form.submit"], messages["form.success"]]).toEqual(["Los", en["form.success"]]);
+  });
 });
 
 describe("formatMessage", () => {
