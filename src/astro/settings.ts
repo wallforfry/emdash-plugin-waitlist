@@ -1,4 +1,5 @@
-import { getPluginSetting, getSiteSetting } from "emdash";
+import { getPluginSetting, OptionsRepository } from "emdash";
+import { getDb } from "emdash/runtime";
 import { PLUGIN_ID } from "../core/links.js";
 import { isUnset, readRawSettings, readSettings, type Settings } from "../core/settings.js";
 
@@ -21,9 +22,23 @@ export const loadPageSettings = async (
   return readSettings(raw, { ...site, turnstileSecretSet: secretSet }).settings;
 };
 
+export type OptionsReader = Readonly<{ getMany: (names: string[]) => Promise<ReadonlyMap<string, unknown>> }>;
+
+/**
+ * The pair and the order EmDash uses for `ctx.site.name`: the General settings title, then the title the setup
+ * wizard records. `getSiteSetting("title")` reads only the first, which the wizard never writes.
+ */
+export const siteTitleFrom = async (options: OptionsReader): Promise<string> => {
+  const titles = await options.getMany(["site:title", "emdash:site_title"]);
+  const title = [titles.get("site:title"), titles.get("emdash:site_title")].find(
+    (value): value is string => typeof value === "string" && value !== "",
+  );
+  return title ?? "";
+};
+
 const siteTitle = async (): Promise<string> => {
   try {
-    return (await getSiteSetting("title")) ?? "";
+    return await siteTitleFrom(new OptionsRepository(await getDb()));
   } catch {
     return "";
   }
