@@ -1,8 +1,7 @@
-import { z } from "zod";
 import { MESSAGE_KEYS } from "../messages/keys.js";
 import type { MessageKey } from "../messages/keys.js";
 
-type VisitorMessageKey = Exclude<MessageKey, `admin.${string}`>;
+export type VisitorMessageKey = Exclude<MessageKey, `admin.${string}`>;
 
 export const MAX_TEXT_LENGTH = 5000;
 
@@ -10,41 +9,49 @@ export const VISITOR_MESSAGE_KEYS = MESSAGE_KEYS.filter((key): key is VisitorMes
 
 export type TextOverrides = Readonly<Partial<Record<VisitorMessageKey, string>>>;
 
-export type TextsValidation =
-  | Readonly<{ ok: true; texts: TextOverrides }>
-  | Readonly<{ ok: false; field: string; reason: string }>;
-
 /** Without the first link nobody can confirm, without the second the mail has no way out. */
 const MAIL_LINKS = ["{confirmUrl}", "{unsubscribeUrl}"] as const;
+
+export type MailLink = (typeof MAIL_LINKS)[number];
+
+/** Why a language's texts are refused, as data: each adapter words it in its own language. */
+export type TextsRefusal = Readonly<
+  | { field: "texts"; reason: "not-an-object" }
+  | { field: string; reason: "unknown-key" }
+  | { field: VisitorMessageKey; reason: "not-text" }
+  | { field: VisitorMessageKey; reason: "too-long"; max: number }
+  | { field: "email.body"; reason: "missing-links"; missing: readonly MailLink[] }
+>;
+
+export type TextsValidation = Readonly<{ ok: true; texts: TextOverrides }> | Readonly<{ ok: false } & TextsRefusal>;
 
 export const isVisitorMessageKey = (key: string): key is VisitorMessageKey =>
   VISITOR_MESSAGE_KEYS.some((visitorKey) => visitorKey === key);
 
-const textsSchema = z.partialRecord(z.enum(VISITOR_MESSAGE_KEYS), z.string().max(MAX_TEXT_LENGTH, `must be at most ${MAX_TEXT_LENGTH} characters`)).superRefine((texts, ctx) => {
-  const body = texts["email.body"];
-  const missing = body === undefined || body === "" ? [] : MAIL_LINKS.filter((link) => !body.includes(link));
-  if (missing.length > 0) {
-    ctx.addIssue({ code: "custom", path: ["email.body"], message: `must contain ${missing.join(" and ")}` });
-  }
-});
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-const nonEmptyEntries = (texts: Readonly<Record<string, string | undefined>>): TextOverrides =>
+const refusalOf = (key: string, value: unknown): TextsRefusal | undefined => {
+  if (!isVisitorMessageKey(key)) return { field: key, reason: "unknown-key" };
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") return { field: key, reason: "not-text" };
+  if (value.length > MAX_TEXT_LENGTH) return { field: key, reason: "too-long", max: MAX_TEXT_LENGTH };
+  if (key !== "email.body" || value === "") return undefined;
+  const missing = MAIL_LINKS.filter((link) => !value.includes(link));
+  return missing.length > 0 ? { field: key, reason: "missing-links", missing } : undefined;
+};
+
+const nonEmptyEntries = (texts: Readonly<Record<string, unknown>>): TextOverrides =>
   Object.fromEntries(VISITOR_MESSAGE_KEYS.flatMap((key) => {
     const value = texts[key];
-    return value === undefined || value === "" ? [] : [[key, value]];
+    return typeof value === "string" && value !== "" ? [[key, value]] : [];
   }));
-
-const firstIssue = (issue: z.core.$ZodIssue): Readonly<{ field: string; reason: string }> =>
-  issue.code === "unrecognized_keys"
-    ? { field: issue.keys.join(", "), reason: "is not an editable text" }
-    : { field: issue.path.map(String).join(".") || "texts", reason: issue.message };
 
 /** Validates one language's texts. Empty values are removed: they mean "bundled text". */
 export const validateTexts = (input: unknown): TextsValidation => {
-  const parsed = textsSchema.safeParse(input);
-  if (parsed.success) {
-    return { ok: true, texts: nonEmptyEntries(parsed.data) };
-  }
-  const [issue] = parsed.error.issues;
-  return { ok: false, ...(issue === undefined ? { field: "texts", reason: "is invalid" } : firstIssue(issue)) };
+  if (!isRecord(input)) return { ok: false, field: "texts", reason: "not-an-object" };
+  const refusal = Object.entries(input)
+    .map(([key, value]) => refusalOf(key, value))
+    .find((found) => found !== undefined);
+  return refusal === undefined ? { ok: true, texts: nonEmptyEntries(input) } : { ok: false, ...refusal };
 };

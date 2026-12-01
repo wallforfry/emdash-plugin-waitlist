@@ -1,8 +1,6 @@
-import type { SettingsAccess } from "emdash";
 import { sha256Hex } from "../core/crypto.js";
-import { servedLocale } from "../core/locales.js";
-import { LOCALES, type Locale, type Settings } from "../core/settings.js";
-import { validateTexts, VISITOR_MESSAGE_KEYS, type TextOverrides } from "../core/texts.js";
+import { LOCALES, type Locale } from "../core/settings.js";
+import { isVisitorMessageKey, VISITOR_MESSAGE_KEYS, type TextOverrides, type TextsRefusal, type VisitorMessageKey } from "../core/texts.js";
 import { formatMessage, resolveMessages, type Messages } from "../messages/index.js";
 import type { Toast } from "./admin-page.js";
 
@@ -42,7 +40,10 @@ const localeOfForm = (blockId: unknown): Locale | undefined =>
     : undefined;
 
 /** The admin posts every interaction with its page path; this page's controls are read here, anything else loads it. */
-export const isTextsPage = (input: unknown): boolean => property(input, "page") === TEXTS_PAGE;
+export const isTextsPage = (input: unknown): boolean => {
+  const page = property(input, "page");
+  return page === TEXTS_PAGE || page === `${TEXTS_PAGE}/`;
+};
 
 export const readTextsInteraction = (input: unknown): TextsInteraction => {
   const type = property(input, "type");
@@ -63,6 +64,32 @@ export const readTextsInteraction = (input: unknown): TextsInteraction => {
     default:
       return LOAD;
   }
+};
+
+const fieldLabel = (messages: Messages, key: VisitorMessageKey): string => messages[`admin.texts.label.${key}`];
+
+type FieldRefusal = Exclude<TextsRefusal, Readonly<{ reason: "not-an-object" }>>;
+
+const reasonText = (messages: Messages, adminLocale: Locale, refusal: FieldRefusal): string => {
+  switch (refusal.reason) {
+    case "unknown-key":
+      return messages["admin.texts.reason.unknownKey"];
+    case "not-text":
+      return messages["admin.texts.reason.notText"];
+    case "too-long":
+      return formatMessage(messages["admin.texts.reason.tooLong"], { max: refusal.max });
+    case "missing-links": {
+      const links = new Intl.ListFormat(adminLocale, { type: "conjunction" }).format(refusal.missing);
+      return formatMessage(messages["admin.texts.reason.missingLinks"], { links });
+    }
+  }
+};
+
+/** The refusal in the admin's language, naming the field by the label the form shows. */
+export const refusalMessage = (messages: Messages, adminLocale: Locale, refusal: TextsRefusal): string => {
+  if (refusal.reason === "not-an-object") return messages["admin.texts.unreadable"];
+  const field = isVisitorMessageKey(refusal.field) ? fieldLabel(messages, refusal.field) : refusal.field;
+  return formatMessage(messages["admin.texts.invalid"], { field, reason: reasonText(messages, adminLocale, refusal) });
 };
 
 export type TextsView = Readonly<{
@@ -97,7 +124,7 @@ const textsForm = ({ messages, locale, stored }: TextsView) => {
       return {
         type: "text_input",
         action_id: key,
-        label: key,
+        label: fieldLabel(messages, key),
         placeholder: bundled[key],
         ...(key === "email.body" ? { multiline: true } : {}),
         ...(value === undefined ? {} : { initial_value: value }),
@@ -138,39 +165,3 @@ export const renderTextsPage = (view: TextsView) => ({
   ],
   ...(view.toast === undefined ? {} : { toast: view.toast }),
 });
-
-export type TextsDeps = Readonly<{
-  settings: Pick<SettingsAccess, "set" | "delete">;
-  current: Settings;
-  /** The admin copy, in the site's default language. */
-  messages: Messages;
-}>;
-
-type Outcome = Readonly<{ locale: Locale; stored: TextOverrides; toast?: Toast }>;
-
-const storedOf = (current: Settings, locale: Locale): TextOverrides => current.messages[locale] ?? {};
-
-const perform = async ({ settings, current, messages }: TextsDeps, interaction: TextsInteraction): Promise<Outcome> => {
-  if (interaction.type === "load") return { locale: current.defaultLocale, stored: storedOf(current, current.defaultLocale) };
-  const locale = servedLocale(interaction.locale, current);
-  const unchanged = { locale, stored: storedOf(current, locale) };
-  if (interaction.type === "choose") return unchanged;
-  if (locale !== interaction.locale) return { ...unchanged, toast: { type: "error", message: messages["admin.texts.notOffered"] } };
-  if (interaction.type === "reset") {
-    await settings.delete(`messages.${locale}`);
-    return { locale, stored: {}, toast: { type: "success", message: messages["admin.texts.resetDone"] } };
-  }
-  const validated = validateTexts(interaction.values);
-  if (!validated.ok) {
-    const message = formatMessage(messages["admin.texts.invalid"], { field: validated.field, reason: validated.reason });
-    return { ...unchanged, toast: { type: "error", message } };
-  }
-  await settings.set(`messages.${locale}`, validated.texts);
-  return { locale, stored: validated.texts, toast: { type: "success", message: messages["admin.texts.saved"] } };
-};
-
-/** Applies the requested change, then renders the page for the language acted on. */
-export const handleTexts = async (deps: TextsDeps, input: unknown) => {
-  const outcome = await perform(deps, readTextsInteraction(input));
-  return renderTextsPage({ messages: deps.messages, locales: deps.current.locales, ...outcome });
-};

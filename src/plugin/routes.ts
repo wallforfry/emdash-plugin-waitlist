@@ -21,7 +21,8 @@ import { policyOf } from "./policy.js";
 import type { SecretOutcome, SecretSource } from "./secret.js";
 import { loadSettings } from "./settings.js";
 import { handleSubscribe } from "./subscribe-handler.js";
-import { handleTexts, isTextsPage } from "./texts-page.js";
+import { handleTexts } from "./texts-admin.js";
+import { isTextsPage } from "./texts-page.js";
 
 const textEntries = (data: PluginFormData): readonly FormEntry[] =>
   data.entries.flatMap((entry) => (entry.kind === "text" ? [{ name: entry.name, value: entry.value }] : []));

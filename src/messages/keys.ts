@@ -56,9 +56,36 @@ export const MESSAGE_KEYS = [
   "admin.texts.reset",
   "admin.texts.resetConfirm",
   "admin.texts.resetDone",
+  "admin.texts.reason.unknownKey",
+  "admin.texts.reason.notText",
+  "admin.texts.reason.tooLong",
+  "admin.texts.reason.missingLinks",
+  "admin.texts.unreadable",
+  "admin.texts.label.form.emailLabel",
+  "admin.texts.label.form.emailPlaceholder",
+  "admin.texts.label.form.consent",
+  "admin.texts.label.form.submit",
+  "admin.texts.label.form.success",
+  "admin.texts.label.form.error.email",
+  "admin.texts.label.form.error.consent",
+  "admin.texts.label.form.error.captcha",
+  "admin.texts.label.form.error.unavailable",
+  "admin.texts.label.email.subject",
+  "admin.texts.label.email.body",
+  "admin.texts.label.confirm.title",
+  "admin.texts.label.confirm.lead",
+  "admin.texts.label.confirm.button",
+  "admin.texts.label.unsubscribe.title",
+  "admin.texts.label.unsubscribe.lead",
+  "admin.texts.label.unsubscribe.button",
+  "admin.texts.label.done.confirmed",
+  "admin.texts.label.done.unsubscribed",
+  "admin.texts.label.done.expired",
+  "admin.texts.label.done.invalid",
+  "admin.texts.label.done.back",
 ] as const;
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
-/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}. */
+/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}, {max}, {links}. */
 export type Messages = Readonly<Record<MessageKey, string>>;

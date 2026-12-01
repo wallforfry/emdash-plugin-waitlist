@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_TEXT_LENGTH, VISITOR_MESSAGE_KEYS } from "../../src/core/texts.js";
 import { en } from "../../src/messages/en.js";
 import { fr } from "../../src/messages/fr.js";
+import { resolveMessages } from "../../src/messages/index.js";
 import { createRoutes } from "../../src/plugin/routes.js";
 import { createSecretSource } from "../../src/plugin/secret.js";
+import { refusalMessage } from "../../src/plugin/texts-page.js";
 import { fakeSite } from "./fake-context.js";
 
 let site: ReturnType<typeof fakeSite>;
@@ -78,6 +80,18 @@ describe("the Texts page", () => {
     expect(fieldsOf(page).map((field) => property(field, "placeholder"))).toEqual(VISITOR_MESSAGE_KEYS.map((key) => en[key]));
     expect(fieldsOf(page).some((field) => property(field, "initial_value") !== undefined)).toBe(false);
     expect(validateBlockResponse(page, {}).errors).toEqual([]);
+  });
+
+  test("labels each field in the admin's language, never by its key", async () => {
+    const labels = fieldsOf(await admin(LOAD)).map((field) => property(field, "label"));
+    expect(labels).toEqual(VISITOR_MESSAGE_KEYS.map((key) => en[`admin.texts.label.${key}`]));
+    expect(labels.filter((label) => VISITOR_MESSAGE_KEYS.some((key) => key === label))).toEqual([]);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels.slice(0, 1)).toEqual(["Form: email label"]);
+  });
+
+  test("loads for the page path with a trailing slash", async () => {
+    expect(fieldsOf(await admin({ type: "page_load", page: "/texts/" }))).toHaveLength(VISITOR_MESSAGE_KEYS.length);
   });
 
   test("offers no admin text", async () => {
@@ -155,15 +169,33 @@ describe("saving texts", () => {
     const refused = await admin(formSubmit(formBlockId(page), { "form.submit": "Changed", "email.body": "No links" }));
     expect(await site.settings.access.get("messages.en")).toEqual({ "form.submit": "Count me in" });
     expect(property(refused, "toast")).toMatchObject({ type: "error" });
-    expect(String(property(property(refused, "toast"), "message"))).toContain("email.body");
+    expect(property(property(refused, "toast"), "message")).toBe(
+      'Nothing saved: "Mail: body" must contain {confirmUrl} and {unsubscribeUrl}.',
+    );
     expect(formBlockId(refused)).toBe(formBlockId(page));
+  });
+
+  test("words a refusal in the site's default language only", async () => {
+    await site.settings.access.set("locales", "fr,en");
+    const page = await admin(LOAD);
+    const refused = await admin(formSubmit(formBlockId(page), { "email.body": "Bonjour {confirmUrl}" }));
+    expect(property(property(refused, "toast"), "message")).toBe(
+      "Rien n'a été enregistré : « E-mail : corps » doit contenir {unsubscribeUrl}.",
+    );
+    expect(await site.settings.access.get("messages.fr")).toBeNull();
+  });
+
+  test("refuses a value that is not text", async () => {
+    const page = await admin(LOAD);
+    const refused = await admin({ ...formSubmit(formBlockId(page), {}), values: { "email.body": 3 } });
+    expect(property(property(refused, "toast"), "message")).toBe('Nothing saved: "Mail: body" must be text.');
   });
 
   test("writes nothing and names the field when a text is too long", async () => {
     const page = await admin(LOAD);
     const refused = await admin(formSubmit(formBlockId(page), { "done.back": "x".repeat(MAX_TEXT_LENGTH + 1) }));
     expect(await site.settings.access.get("messages.en")).toBeNull();
-    expect(property(property(refused, "toast"), "message")).toBe("Nothing saved: done.back must be at most 5000 characters.");
+    expect(property(property(refused, "toast"), "message")).toBe('Nothing saved: "Done page: back link" must be at most 5000 characters.');
   });
 
   test("writes nothing for a language the site stopped offering", async () => {
@@ -208,4 +240,16 @@ describe("the admin route", () => {
     expect(blocksOf(page).some((block) => property(block, "type") === "stats")).toBe(true);
     expect(formOf(page)).toBeUndefined();
   });
+});
+
+describe("refusalMessage", () => {
+  const messages = resolveMessages("en", undefined);
+  test("names a key the form does not show as it came", () =>
+    expect(refusalMessage(messages, "en", { field: "nope", reason: "unknown-key" })).toBe(
+      'Nothing saved: "nope" is not an editable text.',
+    ));
+  test("says the form could not be read when the values are not an object", () =>
+    expect(refusalMessage(messages, "en", { field: "texts", reason: "not-an-object" })).toBe(
+      "Nothing saved: the form could not be read.",
+    ));
 });
