@@ -10,6 +10,7 @@ import {
   turnstileSiteKeySchema,
   type Locale,
 } from "./settings.js";
+import { isRecord } from "./record.js";
 import { validateTexts } from "./texts.js";
 
 /** One stored key the 0.1 options would fill: the value to write, or why it cannot be written. */
@@ -18,9 +19,6 @@ export type Proposal = Readonly<{ key: string; ok: true; value: unknown } | { ke
 export type ImportPlan = Readonly<{ proposals: readonly Proposal[]; dropped: readonly string[] }>;
 
 const ADMIN_PREFIX = "admin.";
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isLocale = (value: string): value is Locale => LOCALES.some((locale) => locale === value);
 

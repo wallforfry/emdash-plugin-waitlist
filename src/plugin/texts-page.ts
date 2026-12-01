@@ -1,4 +1,5 @@
 import { sha256Hex } from "../core/crypto.js";
+import { isRecord } from "../core/record.js";
 import { LOCALES, type Locale } from "../core/settings.js";
 import { isVisitorMessageKey, VISITOR_MESSAGE_KEYS, type TextOverrides, type TextsRefusal, type VisitorMessageKey } from "../core/texts.js";
 import { formatMessage, resolveMessages, type Messages } from "../messages/index.js";
@@ -21,9 +22,6 @@ const FORM_ID_PREFIX = "texts.form:";
 
 const property = (value: unknown, name: string): unknown =>
   typeof value === "object" && value !== null && name in value ? Reflect.get(value, name) : undefined;
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const asLocale = (value: unknown): Locale | undefined => LOCALES.find((locale) => locale === value);
 

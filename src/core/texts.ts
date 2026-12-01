@@ -1,4 +1,5 @@
 import { MESSAGE_KEYS } from "../messages/keys.js";
+import { isRecord } from "./record.js";
 import type { MessageKey } from "../messages/keys.js";
 
 export type VisitorMessageKey = Exclude<MessageKey, `admin.${string}`>;
@@ -27,9 +28,6 @@ export type TextsValidation = Readonly<{ ok: true; texts: TextOverrides }> | Rea
 
 export const isVisitorMessageKey = (key: string): key is VisitorMessageKey =>
   VISITOR_MESSAGE_KEYS.some((visitorKey) => visitorKey === key);
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const refusalOf = (key: string, value: unknown): TextsRefusal | undefined => {
   if (!isVisitorMessageKey(key)) return { field: key, reason: "unknown-key" };
