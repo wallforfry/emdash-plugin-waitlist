@@ -123,9 +123,9 @@ describe("settings-import", () => {
       ...request,
       settings: {
         ...request.settings,
-        set: async (key: string, value: unknown) => {
+        compareAndSet: async (key: string, revision: string | null, value: unknown) => {
           if (key === "turnstileSecretKey") throw new Error("EMDASH_ENCRYPTION_KEY is not set");
-          await request.settings.set(key, value);
+          return request.settings.compareAndSet(key, revision, value);
         },
       },
     };
@@ -144,9 +144,9 @@ describe("settings-import", () => {
       ...request,
       settings: {
         ...request.settings,
-        set: async (key: string, value: unknown) => {
+        compareAndSet: async (key: string, revision: string | null, value: unknown) => {
           if (key === "pendingTtlDays") throw new Error("disk full");
-          await request.settings.set(key, value);
+          return request.settings.compareAndSet(key, revision, value);
         },
       },
     };
@@ -177,6 +177,35 @@ describe("settings-import", () => {
       skipped: [{ key: "siteName", reason: "cannot be read, left untouched" }],
       dropped: [],
     });
+  });
+
+  test("keeps a value saved in the admin between its read and its write", async () => {
+    const request = site.request({ siteName: "Acme" });
+    const racing = {
+      ...request,
+      settings: {
+        ...request.settings,
+        getVersioned: async <T>(key: string) => {
+          const before = await request.settings.getVersioned<T>(key);
+          await request.settings.set(key, "Saved in the admin");
+          return before;
+        },
+      },
+    };
+    const route = routes["settings-import"];
+    if (route === undefined) throw new Error("no route settings-import");
+    expect(await route.handler(racing)).toEqual({
+      written: [],
+      skipped: [{ key: "siteName", reason: "already set" }],
+      dropped: [],
+    });
+    expect(await stored("siteName")).toBe("Saved in the admin");
+  });
+
+  test("fills a key stored empty", async () => {
+    await site.settings.access.set("siteName", "");
+    expect(await importSettings({ siteName: "Acme" })).toEqual({ written: ["siteName"], skipped: [], dropped: [] });
+    expect(await stored("siteName")).toBe("Acme");
   });
 
   test("lists unknown top-level keys as dropped, the integration's own options included", async () => {

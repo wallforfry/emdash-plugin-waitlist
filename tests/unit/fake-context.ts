@@ -71,18 +71,29 @@ const documentCollection = (): StorageCollection => {
 
 /** Values are kept as JSON, as in EmDash's options table; a key marked failing throws like an undecryptable secret. */
 const fakeSettings = () => {
-  const rows = new Map<string, string>();
+  const rows = new Map<string, Readonly<{ json: string; revision: string }>>();
   const failing = new Set<string>();
+  const readable = (key: string) => {
+    if (failing.has(key)) throw new Error("PLUGIN_SETTING_DECRYPTION_FAILED");
+    return rows.get(key);
+  };
   const access: SettingsAccess = {
     get: async (key) => {
-      if (failing.has(key)) throw new Error("PLUGIN_SETTING_DECRYPTION_FAILED");
-      const raw = rows.get(key);
-      return raw === undefined ? null : JSON.parse(raw);
+      const row = readable(key);
+      return row === undefined ? null : JSON.parse(row.json);
     },
-    set: async (key, value) => void rows.set(key, JSON.stringify(value)),
+    getVersioned: async (key) => {
+      const row = readable(key);
+      return row === undefined ? null : { value: JSON.parse(row.json), revision: row.revision };
+    },
+    set: async (key, value) => void rows.set(key, { json: JSON.stringify(value), revision: randomUUID() }),
+    compareAndSet: async (key, expectedRevision, value) => {
+      if ((rows.get(key)?.revision ?? null) !== expectedRevision) return { applied: false };
+      const revision = randomUUID();
+      rows.set(key, { json: JSON.stringify(value), revision });
+      return { applied: true, revision };
+    },
     delete: async (key) => rows.delete(key),
-    getVersioned: unsupported("getVersioned"),
-    compareAndSet: unsupported("compareAndSet"),
     compareAndDelete: unsupported("compareAndDelete"),
     list: unsupported("list"),
   };
