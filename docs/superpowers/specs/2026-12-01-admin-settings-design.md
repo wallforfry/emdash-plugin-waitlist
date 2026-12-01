@@ -243,6 +243,11 @@ purge delay or Turnstile.
 
 Settled during the build, recorded in the plan ledger and visible in the code.
 
+- **0.3.0 redesigns the admin and drops the `locales` setting.** One tabbed Waitlist page in the admin's
+  language replaces the subscribers and Texts pages, texts cover every language of the site's i18n config, and a
+  Settings tab stands in for EmDash's English settings form: see the 0.3.0 entry of `CHANGELOG.md` and the
+  README's "The Waitlist page".
+
 - **The block's site default is the value `default`, not an empty string.** The 1.6 admin refuses to insert a
   plugin block whose field values are all empty, so the Language select starts on `default`, which
   `formBlockProps` maps back to the form's default language. Blocks saved with `""` or no locale still render.
@@ -272,3 +277,5 @@ Settled during the build, recorded in the plan ledger and visible in the code.
 - **The migration in `docs/migrating.md` has six steps**: upgrade keeping `WAITLIST_SECRET`, remove the moved
   options, move them by hand or through `settings-import`, move the Turnstile secret, optionally swap a coded
   form for the block, then remove `WAITLIST_SECRET`.
+- **The migration seed was removed in 0.3.0**: `WAITLIST_SECRET` is no longer read, and a 0.1 site passes through 0.2.x.
+- **The `settings-import` route was removed in 0.3.0**: a 0.1 site moves its options while on 0.2.x.

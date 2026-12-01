@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { subscribe } from "../../src/core/subscribers.js";
 import { subscriberId, verifyExport } from "../../src/core/tokens.js";
 import { formatMessage, resolveMessages } from "../../src/messages/index.js";
-import { handleAdmin, type AdminDeps } from "../../src/plugin/admin.js";
-import { readInteraction, renderUnavailableAdminPage } from "../../src/plugin/admin-page.js";
+import { handleAdmin, type AdminDeps } from "../../src/plugin/admin/handler.js";
+import { readInteraction } from "../../src/plugin/admin/interactions.js";
+import type { Settings } from "../../src/core/settings.js";
 import { policyOf } from "../../src/plugin/policy.js";
+import type { LoadedSettings, TurnstileSecret } from "../../src/plugin/settings.js";
 import { memoryStore } from "./memory-store.js";
 import { settingsOf } from "./settings-fixture.js";
 
@@ -23,19 +25,29 @@ const DAY = 86_400_000;
 const ENDPOINT = "https://example.test/_emdash/api/plugins/waitlist/export-download";
 const SETTINGS = settingsOf();
 const POLICY = policyOf(SETTINGS, SECRET);
-const MESSAGES = resolveMessages("en", undefined);
+const MESSAGES = resolveMessages("en", {});
 
 let store: ReturnType<typeof memoryStore>;
 beforeEach(() => {
   store = memoryStore();
 });
 
+const loadedOf = (settings: Settings, turnstileSecret: TurnstileSecret = { kind: "unset" }): LoadedSettings => ({
+  settings,
+  stored: {},
+  turnstileSecret,
+  defaultSiteName: "Acme",
+  unreadableTexts: [],
+  invalidTexts: [],
+});
+
 const deps = (now = T0): AdminDeps => ({
+  loaded: loadedOf(SETTINGS),
+  reload: async () => loadedOf(SETTINGS),
+  secret: { ok: true, secret: SECRET },
   store,
-  policy: POLICY,
-  pendingTtlDays: SETTINGS.pendingTtlDays,
-  turnstileWithoutSecret: false,
-  turnstileSecretUnreadable: false,
+  access: { set: async () => undefined, delete: async () => false },
+  adminLocale: "en",
   messages: MESSAGES,
   now,
   downloadEndpoint: ENDPOINT,
@@ -64,11 +76,14 @@ const seed = async (confirmed: number, pending: number) => {
 };
 
 type Block = Readonly<Record<string, unknown>>;
+const isBlock = (value: unknown): value is Block => typeof value === "object" && value !== null;
+const listOf = (value: unknown): readonly Block[] => (Array.isArray(value) ? value.filter(isBlock) : []);
+/** The page's own blocks, then those of its tab panels. */
 const blocksOf = (response: unknown): readonly Block[] => {
-  if (typeof response !== "object" || response === null || !("blocks" in response) || !Array.isArray(response.blocks)) {
-    throw new Error("not a Block Kit response");
-  }
-  return response.blocks;
+  if (!isBlock(response)) throw new Error("not a Block Kit response");
+  const top = listOf(response["blocks"]);
+  const panels = top.flatMap((block) => listOf(block["panels"]).flatMap((panel) => listOf(panel["blocks"])));
+  return [...top, ...panels];
 };
 const blockOf = (response: unknown, type: string): Block => {
   const found = blocksOf(response).find((block) => block["type"] === type);
@@ -85,43 +100,58 @@ const toastOf = (response: unknown): unknown =>
   typeof response === "object" && response !== null && "toast" in response ? response.toast : undefined;
 
 describe("readInteraction", () => {
+  const SUBSCRIBERS = { tab: "subscribers", type: "load" } as const;
   test.each<[unknown, ReturnType<typeof readInteraction>]>([
-    [{ type: "page_load", page: "/" }, { type: "load" }],
-    [{ type: "block_action", action_id: "purge" }, { type: "purge" }],
-    [{ type: "block_action", action_id: "delete", value: "abc" }, { type: "delete", id: "abc" }],
-    [{ type: "block_action", action_id: "page", value: { cursor: "k" } }, { type: "page", cursor: "k" }],
-    [{ type: "block_action", action_id: "delete" }, { type: "load" }],
-    [{ type: "block_action", action_id: "page", value: { sort: {} } }, { type: "load" }],
-    [{ type: "block_action", action_id: "other" }, { type: "load" }],
-    [null, { type: "load" }],
-    ["page_load", { type: "load" }],
+    [{ type: "page_load", page: "/" }, SUBSCRIBERS],
+    [{ type: "block_action", action_id: "subscribers.purge" }, { tab: "subscribers", type: "purge" }],
+    [{ type: "block_action", action_id: "subscribers.delete", value: "abc" }, { tab: "subscribers", type: "delete", id: "abc" }],
+    [{ type: "block_action", action_id: "subscribers.page", value: { cursor: "k" } }, { tab: "subscribers", type: "page", cursor: "k" }],
+    [{ type: "block_action", action_id: "subscribers.delete" }, SUBSCRIBERS],
+    [{ type: "block_action", action_id: "subscribers.page", value: { sort: {} } }, SUBSCRIBERS],
+    [{ type: "block_action", action_id: "purge" }, SUBSCRIBERS],
+    [{ type: "block_action", action_id: "other" }, SUBSCRIBERS],
+    [null, SUBSCRIBERS],
+    ["page_load", SUBSCRIBERS],
   ])("reads %j", (input, expected) => expect(readInteraction(input)).toEqual(expected));
 });
+
+const LOAD = { type: "page_load", page: "/" } as const;
 
 describe("handleAdmin", () => {
   test.each<[string, unknown]>([
     ["page load", { type: "page_load", page: "/" }],
-    ["next page", { type: "block_action", action_id: "page", value: { cursor: "x" } }],
-    ["purge", { type: "block_action", action_id: "purge" }],
-    ["delete", { type: "block_action", action_id: "delete", value: "gone" }],
+    ["next page", { type: "block_action", action_id: "subscribers.page", value: { cursor: "x" } }],
+    ["purge", { type: "block_action", action_id: "subscribers.purge" }],
+    ["delete", { type: "block_action", action_id: "subscribers.delete", value: "gone" }],
   ])("the %s response passes EmDash's Block Kit validation", async (_name, input) => {
     await seed(30, 1);
     expect(validateBlockResponse(await handleAdmin(deps(), input), {}).errors).toEqual([]);
   });
 
-  test("the Turnstile warning and the unavailable page pass EmDash's Block Kit validation", async () => {
-    const warned = await handleAdmin({ ...deps(), turnstileWithoutSecret: true }, { type: "page_load", page: "/" });
+  test("the Turnstile warning and the unavailable tab pass EmDash's Block Kit validation", async () => {
+    const warned = await handleAdmin({ ...deps(), loaded: loadedOf(settingsOf({ turnstileSiteKey: "k" })) }, { type: "page_load", page: "/" });
     expect(blockOf(warned, "banner")).toEqual({
       type: "banner",
       variant: "alert",
       description: MESSAGES["admin.turnstileWithoutSecret"],
     });
     expect(validateBlockResponse(warned, {}).errors).toEqual([]);
-    expect(validateBlockResponse(renderUnavailableAdminPage(MESSAGES, "WAITLIST_SECRET is required"), {}).errors).toEqual([]);
+    const unavailable = await handleAdmin({ ...deps(), secret: { ok: false, reason: "orphaned" } }, LOAD);
+    expect(blockOf(unavailable, "banner")).toEqual({
+      type: "banner",
+      variant: "error",
+      title: MESSAGES["admin.unavailable"],
+      description: MESSAGES["admin.secret.orphaned"],
+    });
+    expect(blocksOf(unavailable).map((block) => block["type"])).not.toContain("table");
+    expect(validateBlockResponse(unavailable, {}).errors).toEqual([]);
   });
 
   test("an undecryptable Turnstile secret shows an error banner that passes validation", async () => {
-    const response = await handleAdmin({ ...deps(), turnstileSecretUnreadable: true }, { type: "page_load", page: "/" });
+    const response = await handleAdmin(
+      { ...deps(), loaded: loadedOf(settingsOf({ turnstileSiteKey: "k" }, true), { kind: "unreadable" }) },
+      LOAD,
+    );
     expect(blockOf(response, "banner")).toMatchObject({ variant: "error", title: MESSAGES["admin.signupsRefused"] });
     expect(validateBlockResponse(response, {}).errors).toEqual([]);
   });
@@ -172,7 +202,7 @@ describe("handleAdmin", () => {
     };
     const response = await handleAdmin(
       { ...deps(), store: refusing },
-      { type: "block_action", action_id: "page", value: { cursor: "stale" } },
+      { type: "block_action", action_id: "subscribers.page", value: { cursor: "stale" } },
     );
     expect(tableOf(response).rows).toHaveLength(2);
     expect(toastOf(response)).toEqual({ type: "info", message: MESSAGES["admin.staleCursor"] });
@@ -181,7 +211,7 @@ describe("handleAdmin", () => {
   test("any other storage failure on paging still surfaces", async () => {
     const failing = { ...store, query: async () => Promise.reject(new Error("db down")) };
     await expect(
-      handleAdmin({ ...deps(), store: failing }, { type: "block_action", action_id: "page", value: { cursor: "x" } }),
+      handleAdmin({ ...deps(), store: failing }, { type: "block_action", action_id: "subscribers.page", value: { cursor: "x" } }),
     ).rejects.toThrow("db down");
   });
 
@@ -197,7 +227,7 @@ describe("handleAdmin", () => {
     const [row] = tableOf(await handleAdmin(deps(), { type: "page_load", page: "/" })).rows;
     expect(row.actions).toMatchObject({
       type: "button",
-      action_id: "delete",
+      action_id: "subscribers.delete",
       value: subscriberId(SECRET, "c000@x.test"),
       style: "danger",
       confirm: { confirm: MESSAGES["admin.delete"], deny: MESSAGES["admin.cancel"] },
@@ -209,7 +239,7 @@ describe("handleAdmin", () => {
     await seed(2, 0);
     const response = await handleAdmin(deps(), {
       type: "block_action",
-      action_id: "delete",
+      action_id: "subscribers.delete",
       value: subscriberId(SECRET, "c000@x.test"),
     });
     expect(toastOf(response)).toEqual({ type: "success", message: MESSAGES["admin.deleted"] });
@@ -221,7 +251,7 @@ describe("handleAdmin", () => {
   });
 
   test("deleting an absent subscriber is reported", async () =>
-    expect(toastOf(await handleAdmin(deps(), { type: "block_action", action_id: "delete", value: "gone" }))).toEqual({
+    expect(toastOf(await handleAdmin(deps(), { type: "block_action", action_id: "subscribers.delete", value: "gone" }))).toEqual({
       type: "info",
       message: MESSAGES["admin.missing"],
     }));
@@ -230,7 +260,7 @@ describe("handleAdmin", () => {
     await seed(1, 2);
     const response = await handleAdmin(deps(new Date(T0.getTime() + 8 * DAY)), {
       type: "block_action",
-      action_id: "purge",
+      action_id: "subscribers.purge",
     });
     expect(toastOf(response)).toEqual({ type: "success", message: formatMessage(MESSAGES["admin.purged"], { count: 2 }) });
     expect(store.all().map((entry) => entry.data.status)).toEqual(["confirmed"]);
@@ -239,7 +269,7 @@ describe("handleAdmin", () => {
   test("the purge button asks for confirmation", async () => {
     const actions = blockOf(await handleAdmin(deps(), { type: "page_load", page: "/" }), "actions")["elements"];
     expect(actions).toContainEqual(
-      expect.objectContaining({ type: "button", action_id: "purge", label: MESSAGES["admin.purge"], confirm: expect.anything() }),
+      expect.objectContaining({ type: "button", action_id: "subscribers.purge", label: MESSAGES["admin.purge"], confirm: expect.anything() }),
     );
   });
 
@@ -265,7 +295,7 @@ describe("handleAdmin", () => {
   test("a pending sign-up is listed, so it can be erased", async () => {
     await subscribe(store, POLICY, { now: T0 }, { email: "new@x.test", locale: "en" });
     expect(tableOf(await handleAdmin(deps(), { type: "page_load", page: "/" })).rows).toMatchObject([
-      { email: "new@x.test", status: MESSAGES["admin.pending"], actions: { action_id: "delete" } },
+      { email: "new@x.test", status: MESSAGES["admin.pending"], actions: { action_id: "subscribers.delete" } },
     ]);
   });
 });

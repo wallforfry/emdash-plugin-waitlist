@@ -2,7 +2,7 @@ import type { PluginContext, PluginHooks } from "emdash";
 import { purgePending } from "../core/subscribers.js";
 import { storeOf } from "./context.js";
 import { policyOf } from "./policy.js";
-import type { SecretSource } from "./secret.js";
+import { SECRET_FAILURE_LOG, type SecretSource } from "./secret.js";
 import { loadSettings } from "./settings.js";
 
 export const PURGE_TASK = "purge";
@@ -49,7 +49,7 @@ export const createHooks = (secrets: SecretSource): PluginHooks => ({
     if (event.name !== PURGE_TASK) return;
     const secret = await secrets.signing(ctx);
     if (!secret.ok) {
-      ctx.log.error(`Waitlist purge skipped: ${secret.reason}`);
+      ctx.log.error(`Waitlist purge skipped: ${SECRET_FAILURE_LOG[secret.reason]}`);
       return;
     }
     const { settings } = await loadSettings(ctx);

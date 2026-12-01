@@ -7,8 +7,8 @@ import {
   type LinkResult,
 } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
-import type { Locale, Settings } from "../core/settings.js";
-import { formatMessage, resolveMessages } from "../messages/index.js";
+import type { Settings } from "../core/settings.js";
+import { formatMessage, resolveMessages, shownLocale } from "../messages/index.js";
 import type { Messages } from "../messages/index.js";
 import type { BuildOptions } from "../options.js";
 
@@ -19,14 +19,14 @@ import type { BuildOptions } from "../options.js";
 export const PAGE_HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "same-origin" } as const;
 
 const localized = (requested: string | null, settings: Settings) => {
-  const lang = servedLocale(requested, settings);
-  const messages = resolveMessages(lang, settings.messages);
+  const locale = servedLocale(requested, settings);
+  const messages = resolveMessages(locale, settings.messages);
   const format = (key: keyof Messages) => formatMessage(messages[key], { siteName: settings.siteName });
-  return { lang, format };
+  return { locale, lang: shownLocale(locale, settings.messages), format };
 };
 
 export type LinkPageModel = Readonly<{
-  lang: Locale;
+  lang: string;
   title: string;
   heading: string;
   lead: string;
@@ -43,7 +43,7 @@ export const linkPageModel = (
   settings: Settings,
   options: BuildOptions,
 ): LinkPageModel => {
-  const { lang, format } = localized(params.get(PAGE_PARAMS.locale), settings);
+  const { locale, lang, format } = localized(params.get(PAGE_PARAMS.locale), settings);
   const heading = format(`${page}.title`);
   return {
     lang,
@@ -55,13 +55,13 @@ export const linkPageModel = (
     stylesheet: options.stylesheet ?? null,
     fields: [
       { name: LINK_FIELDS.token, value: params.get(PAGE_PARAMS.token) ?? "" },
-      { name: LINK_FIELDS.locale, value: lang },
+      { name: LINK_FIELDS.locale, value: locale },
     ],
   };
 };
 
 export type DonePageModel = Readonly<{
-  lang: Locale;
+  lang: string;
   title: string;
   message: string;
   back: Readonly<{ label: string; href: string }>;

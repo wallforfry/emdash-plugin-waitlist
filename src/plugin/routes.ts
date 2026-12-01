@@ -6,25 +6,21 @@ import {
   type RouteContext,
 } from "emdash";
 import type { PluginFormData } from "emdash/plugin";
-import { z } from "zod";
 import { ROUTE_PREFIX } from "../core/links.js";
+import { adminLocale } from "../core/locales.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { turnstileVerifyUrl } from "../core/turnstile.js";
-import { resolveMessages } from "../messages/index.js";
+import { bundledMessages } from "../messages/index.js";
 import type { BuildOptions } from "../options.js";
-import { handleAdmin } from "./admin.js";
-import { renderUnavailableAdminPage } from "./admin-page.js";
+import { handleAdmin } from "./admin/handler.js";
 import { storeOf } from "./context.js";
 import { exportCsv, handleExportDownload, handleImport } from "./export-handlers.js";
 import { ensurePurgeScheduled } from "./hooks.js";
 import { handleConfirm, handleUnsubscribe, type LinkDeps, type LinkOutcome } from "./link-handlers.js";
 import { policyOf } from "./policy.js";
-import type { SecretOutcome, SecretSource } from "./secret.js";
+import { SECRET_FAILURE_LOG, type SecretOutcome, type SecretSource } from "./secret.js";
 import { loadSettings } from "./settings.js";
-import { importSettings } from "./settings-import.js";
 import { handleSubscribe } from "./subscribe-handler.js";
-import { handleTexts } from "./texts-admin.js";
-import { isTextsPage } from "./texts-page.js";
 
 const textEntries = (data: PluginFormData): readonly FormEntry[] =>
   data.entries.flatMap((entry) => (entry.kind === "text" ? [{ name: entry.name, value: entry.value }] : []));
@@ -48,7 +44,7 @@ const csvResponse = (csv: string) =>
 
 /** For private routes: the caller is an administrator, so the reason is worth showing. */
 const configuredSecret = (outcome: SecretOutcome): string => {
-  if (!outcome.ok) throw new PluginRouteError("UNAVAILABLE", outcome.reason, 503);
+  if (!outcome.ok) throw new PluginRouteError("UNAVAILABLE", SECRET_FAILURE_LOG[outcome.reason], 503);
   return outcome.secret;
 };
 
@@ -119,7 +115,7 @@ const publicRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
     handler: async (ctx) => {
       const secret = await wiring.secrets.stored(ctx);
       if (!secret.ok) {
-        ctx.log.error(`Waitlist export refused: ${secret.reason}`);
+        ctx.log.error(`Waitlist export refused: ${SECRET_FAILURE_LOG[secret.reason]}`);
         return pluginResponse({ status: 503 });
       }
       const deps = { store: storeOf(ctx), secret: secret.secret, siteUrl: ctx.site.url, basePath: wiring.options.basePath };
@@ -155,33 +151,22 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
       return { imported: outcome.imported, skipped: outcome.skipped };
     },
   }),
-  "settings-import": definePluginRoute({
-    methods: ["POST"],
-    request: { body: "json" },
-    handler: async (ctx) => {
-      const options = z.record(z.string(), z.unknown()).safeParse(ctx.input);
-      if (!options.success) throw new PluginRouteError("VALIDATION_ERROR", "Invalid settings-import body", 400);
-      return importSettings(ctx.settings, options.data);
-    },
-  }),
   admin: definePluginRoute({
     methods: ["POST"],
     request: { body: "json" },
     handler: async (ctx) => {
-      const { settings, turnstileSecret } = await loadSettings(ctx);
-      await ensurePurgeScheduled(ctx, settings.purgeSchedule);
-      const messages = resolveMessages(settings.defaultLocale, settings.messages);
-      if (isTextsPage(ctx.input)) return handleTexts({ settings: ctx.settings, current: settings, messages }, ctx.input);
-      const secret = await wiring.secrets.signing(ctx);
-      if (!secret.ok) return renderUnavailableAdminPage(messages, secret.reason);
+      const loaded = await loadSettings(ctx);
+      await ensurePurgeScheduled(ctx, loaded.settings.purgeSchedule);
+      const locale = adminLocale(ctx.ui?.locale);
       return handleAdmin(
         {
+          loaded,
+          reload: () => loadSettings(ctx),
+          secret: await wiring.secrets.signing(ctx),
           store: storeOf(ctx),
-          policy: policyOf(settings, secret.secret),
-          pendingTtlDays: settings.pendingTtlDays,
-          turnstileWithoutSecret: settings.turnstileSiteKeyWithoutSecret,
-          turnstileSecretUnreadable: turnstileSecret.kind === "unreadable" && settings.turnstile !== false,
-          messages,
+          access: ctx.settings,
+          adminLocale: locale,
+          messages: bundledMessages(locale),
           now: new Date(),
           downloadEndpoint: absoluteUrl(ctx, `${ROUTE_PREFIX}/export-download`),
         },

@@ -5,7 +5,7 @@ import type { SubscriberStore } from "../core/store.js";
 import { formValue, type FormEntry } from "../core/subscribe-form.js";
 import { confirm, unsubscribe, type Policy } from "../core/subscribers.js";
 import { policyOf } from "./policy.js";
-import type { SecretOutcome } from "./secret.js";
+import { SECRET_FAILURE_LOG, type SecretOutcome } from "./secret.js";
 import type { ErrorLog } from "./subscribe-handler.js";
 
 export type LinkDeps = Readonly<{
@@ -26,7 +26,7 @@ const answerLink =
   (action: string, run: (deps: LinkDeps, policy: Policy, token: string) => Promise<LinkResult>) =>
   async (deps: LinkDeps, entries: readonly FormEntry[]): Promise<LinkOutcome> => {
     if (!deps.secret.ok) {
-      deps.log.error(`Waitlist ${action} refused: ${deps.secret.reason}`);
+      deps.log.error(`Waitlist ${action} refused: ${SECRET_FAILURE_LOG[deps.secret.reason]}`);
       return { status: 503 };
     }
     const result = await run(deps, policyOf(deps.settings, deps.secret.secret), formValue(entries, LINK_FIELDS.token));

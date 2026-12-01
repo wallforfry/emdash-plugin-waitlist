@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { createSecretSource, signingSecret, type MetaStore, type SecretDeps } from "../../src/plugin/secret.js";
 
-const SEED = "seed".repeat(8);
 const STORED = "stored".repeat(6);
 
 const metaStore = (initial: string | null, racer: string | null = null): MetaStore & Readonly<{ value: () => unknown }> => {
@@ -21,40 +20,22 @@ const metaStore = (initial: string | null, racer: string | null = null): MetaSto
 const deps = (meta: MetaStore, over: Partial<SecretDeps> = {}): SecretDeps => ({
   meta,
   subscribersExist: async () => false,
-  seed: undefined,
   random: () => "r".repeat(43),
   ...over,
 });
 
 describe("signingSecret", () => {
-  test("the stored value wins over the seed", async () => {
-    expect(await signingSecret(deps(metaStore(STORED), { seed: SEED }))).toEqual({ ok: true, secret: STORED });
+  test("the stored value is returned, even with subscribers", async () => {
+    expect(await signingSecret(deps(metaStore(STORED), { subscribersExist: async () => true }))).toEqual({ ok: true, secret: STORED });
   });
 
-  test("the seed is adopted and stored when nothing is stored", async () => {
-    const meta = metaStore(null);
-    expect(await signingSecret(deps(meta, { seed: SEED, subscribersExist: async () => true }))).toEqual({ ok: true, secret: SEED });
-    expect(meta.value()).toEqual({ value: SEED });
-  });
-
-  test("a short seed is ignored", async () => {
-    expect(await signingSecret(deps(metaStore(null), { seed: "short" }))).toEqual({ ok: true, secret: "r".repeat(43) });
-  });
-
-  test("existing subscribers without a seed or stored value are refused", async () => {
+  test("existing subscribers without a stored value are refused, and nothing is stored", async () => {
     const meta = metaStore(null);
     const outcome = await signingSecret(deps(meta, { subscribersExist: async () => true }));
     expect(outcome).toEqual({
       ok: false,
-      reason: "WAITLIST_SECRET (the 0.1 value, at least 32 characters) is required once to adopt existing subscribers (no signing secret stored yet)",
+      reason: "orphaned",
     });
-    expect(meta.value()).toBeUndefined();
-  });
-
-  test("existing subscribers with a seed too short are refused, with a reason naming the length", async () => {
-    const meta = metaStore(null);
-    const outcome = await signingSecret(deps(meta, { seed: "short", subscribersExist: async () => true }));
-    expect(outcome).toMatchObject({ ok: false, reason: expect.stringContaining("at least 32 characters") });
     expect(meta.value()).toBeUndefined();
   });
 
@@ -95,10 +76,7 @@ const fakeContext = (withSubscribers: boolean, collections: readonly string[] = 
 };
 
 describe("secretFromContext", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
   test("a refusal reads storage every time and is never cached", async () => {
-    vi.stubEnv("WAITLIST_SECRET", "");
     const source = createSecretSource();
     const { ctx, calls } = fakeContext(true);
     const first = await source.signing(ctx);
@@ -109,12 +87,12 @@ describe("secretFromContext", () => {
   });
 
   test("the first success is served from the cache without touching storage", async () => {
-    vi.stubEnv("WAITLIST_SECRET", SEED);
     const source = createSecretSource();
-    const { ctx, calls } = fakeContext(true);
-    expect(await source.signing(ctx)).toEqual({ ok: true, secret: SEED });
+    const { ctx, calls } = fakeContext(false);
+    const first = await source.signing(ctx);
+    expect(first).toEqual({ ok: true, secret: expect.any(String) });
     const reads = { ...calls };
-    expect(await source.signing(ctx)).toEqual({ ok: true, secret: SEED });
+    expect(await source.signing(ctx)).toEqual(first);
     expect(calls).toEqual(reads);
   });
 
@@ -124,11 +102,10 @@ describe("secretFromContext", () => {
     await expect(source.signing(ctx)).rejects.toThrow("not registered");
   });
 
-  test("the stored-only read never generates nor adopts a secret", async () => {
-    vi.stubEnv("WAITLIST_SECRET", SEED);
+  test("the stored-only read never generates a secret", async () => {
     const source = createSecretSource();
     const { ctx, rows } = fakeContext(false);
-    expect(await source.stored(ctx)).toEqual({ ok: false, reason: "No signing secret is stored yet" });
+    expect(await source.stored(ctx)).toEqual({ ok: false, reason: "not-stored" });
     expect(rows.size).toBe(0);
   });
 

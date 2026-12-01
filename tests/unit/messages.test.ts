@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { en } from "../../src/messages/en.js";
 import { fr } from "../../src/messages/fr.js";
-import { MESSAGE_KEYS, formatMessage, resolveMessages } from "../../src/messages/index.js";
+import { MESSAGE_KEYS, formatMessage, resolveMessages, shownLocale } from "../../src/messages/index.js";
 
 describe("bundled copy", () => {
   test("en defines every key", () => expect(Object.keys(en).sort()).toEqual([...MESSAGE_KEYS].sort()));
@@ -24,8 +24,29 @@ describe("resolveMessages", () => {
   });
   test("overrides of another locale are ignored", () =>
     expect(resolveMessages("fr", { en: { "form.submit": "Join" } })["form.submit"]).toBe(fr["form.submit"]));
-  test("an unknown locale falls back to English", () =>
-    expect(resolveMessages("de", undefined)).toEqual(en));
+  test("a language without bundled copy falls back to English", () =>
+    expect(resolveMessages("de", {})).toEqual(en));
+  test("a regional variant reads the copy of its language", () =>
+    expect(resolveMessages("fr-CA", {})).toEqual(fr));
+  test("an override applies to its exact language only", () => {
+    const overrides = { "fr-CA": { "form.submit": "Allez" }, de: { "form.submit": "Los" } };
+    expect(resolveMessages("fr-CA", overrides)["form.submit"]).toBe("Allez");
+    expect(resolveMessages("fr", overrides)["form.submit"]).toBe(fr["form.submit"]);
+    expect(resolveMessages("de", overrides)).toEqual({ ...en, "form.submit": "Los" });
+  });
+  test("the order is: override, bundled copy of the language, bundled English", () => {
+    const messages = resolveMessages("de", { de: { "form.submit": "Los" } });
+    expect([messages["form.submit"], messages["form.success"]]).toEqual(["Los", en["form.success"]]);
+  });
+});
+
+describe("shownLocale", () => {
+  test.each([
+    ["fr", {}, "fr"],
+    ["fr-CA", {}, "fr-CA"],
+    ["de", {}, "en"],
+    ["de", { de: { "form.submit": "Los" } }, "de"],
+  ])("%s with %j is shown as %s", (locale, overrides, shown) => expect(shownLocale(locale, overrides)).toBe(shown));
 });
 
 describe("formatMessage", () => {

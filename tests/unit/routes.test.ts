@@ -7,16 +7,16 @@ import { handleConfirm, handleUnsubscribe } from "../../src/plugin/link-handlers
 import { policyOf } from "../../src/plugin/policy.js";
 import { handleSubscribe, type SubscribeDeps } from "../../src/plugin/subscribe-handler.js";
 import { memoryStore } from "./memory-store.js";
-import { settingsOf } from "./settings-fixture.js";
+import { EN_FR, settingsOf } from "./settings-fixture.js";
 
 const SECRET = "s".repeat(32);
 const STORED = { ok: true, secret: SECRET } as const;
-const REFUSED = { ok: false, reason: "WAITLIST_SECRET (the 0.1 value, at least 32 characters) is required once to adopt existing subscribers (no signing secret stored yet)" } as const;
+const REFUSED = { ok: false, reason: "orphaned" } as const;
 const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-const BILINGUAL = settingsOf({ locales: "en,fr" });
+const BILINGUAL = settingsOf({}, false, EN_FR);
 
 const form = (fields: Readonly<Record<string, string>>) =>
   Object.entries(fields).map(([name, value]) => ({ name, value }));
@@ -108,7 +108,7 @@ describe("handleSubscribe", () => {
   });
 
   test.each<[string, (overrides: Partial<SubscribeDeps>) => SubscribeDeps, Partial<SubscribeDeps>, string]>([
-    ["no signing secret", deps, { secret: REFUSED }, "WAITLIST_SECRET"],
+    ["no signing secret", deps, { secret: REFUSED }, "No signing secret is stored"],
     ["no site URL", deps, { siteUrl: "" }, "site URL"],
     ["no mail provider", deps, { mailer: undefined }, "email"],
     [
@@ -332,6 +332,13 @@ describe("handleImport", () => {
     const rows = confirmedRows(2);
     expect(await handleImport(importDeps(), rows)).toEqual({ ok: true, imported: 2, skipped: 0 });
     expect(await handleImport(importDeps(), rows)).toEqual({ ok: true, imported: 0, skipped: 2 });
+  });
+
+  test("a language is matched as the forms match it, without regard to case, and stored as the site spells it", async () => {
+    await handleImport(importDeps(BILINGUAL), [
+      { email: "a@x.test", locale: "FR", createdAt: "2026-11-30T12:00:00Z", confirmedAt: "2026-11-30T12:00:00Z" },
+    ]);
+    expect(store.all()[0]?.data.locale).toBe("fr");
   });
 
   test("dates with an offset are stored in UTC", async () => {

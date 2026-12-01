@@ -61,3 +61,29 @@ test("two form blocks on one page: the French one signs up and lands back on its
   await expect(english.getByRole("button", { name: en("form.submit") })).toBeVisible();
   expect((await mailsTo(request, email)).map((mail) => mail.subject)).toEqual([fr("email.subject")]);
 });
+
+const manifestSchema = z.object({
+  data: z.object({
+    plugins: z.object({
+      waitlist: z.object({
+        portableTextBlocks: z.array(z.object({ fields: z.array(z.object({ action_id: z.string(), options: z.array(z.object({ value: z.string() })).optional() })) })),
+      }),
+    }),
+  }),
+});
+
+test("the block's language field lists the site's languages, read from its i18n config when EmDash creates the plugin", async ({
+  request,
+}) => {
+  await openAdminSession(request);
+  const manifest = manifestSchema.parse(await (await request.get("/_emdash/api/manifest")).json());
+  const field = manifest.data.plugins.waitlist.portableTextBlocks[0]?.fields.find((entry) => entry.action_id === "locale");
+  expect(field?.options?.map((option) => option.value)).toEqual(["page", "default", "en", "fr", "de"]);
+});
+
+test("a block set to the page language renders in the language of the page", async ({ page, request }) => {
+  const path = await publishPage(request, uniqueSlug("page-language"), [{ _type: FORM_BLOCK_TYPE, _key: "k1", locale: "page" }]);
+  await page.goto(path);
+  await expect(page.locator("#waitlist-k1")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("button", { name: copy("en")("form.submit") })).toBeVisible();
+});

@@ -56,7 +56,7 @@ const invalidField = feedback !== null && !feedback.ok ? feedback.field : null;
           />
           <span>{model.labels.consent}</span>
         </label>
-        <input type="hidden" name={model.fields.locale} value={model.lang} />
+        <input type="hidden" name={model.fields.locale} value={model.locale} />
         <input type="hidden" name={model.fields.returnTo} value={model.returnTo} />
         <input type="hidden" name={model.fields.anchor} value={model.anchor} />
         <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">

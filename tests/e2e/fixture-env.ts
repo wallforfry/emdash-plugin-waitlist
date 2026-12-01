@@ -6,12 +6,8 @@ export const PORTS = {
   purgeDrift: 4503,
   settings: 4504,
   freshSecret: 4505,
-  migration: 4506,
-  lostSeed: 4507,
+  orphaned: 4506,
 } as const;
-
-/** The 0.1 seed, which every server but `freshSecret` starts with and therefore stores as its secret. */
-export const WAITLIST_TEST_SECRET = "e2e-waitlist-secret-for-tests-only-0123456789";
 
 /** EmDash's format, `emdash_enc_v1_` then 32 bytes in base64url. Required to store the Turnstile secret setting. */
 export const ENCRYPTION_TEST_KEY = `emdash_enc_v1_${Buffer.alloc(32).toString("base64url")}`;
@@ -41,31 +37,25 @@ export type FixtureServer = Readonly<{
   database: string;
   /** Whether the Turnstile keys are seeded into its settings. */
   turnstile: boolean;
-  /** Whether it starts with `WAITLIST_SECRET`. */
-  secretSeed: boolean;
 }>;
 
 export const SERVERS = {
   /** Turnstile on, for the browser tests with JavaScript. */
-  site: { port: PORTS.site, database: SITE_DATABASE, turnstile: true, secretSeed: true },
+  site: { port: PORTS.site, database: SITE_DATABASE, turnstile: true },
   /** Turnstile off, for the sign-up without JavaScript. */
-  noJs: { port: PORTS.noJs, database: "e2e-no-js", turnstile: false, secretSeed: true },
+  noJs: { port: PORTS.noJs, database: "e2e-no-js", turnstile: false },
   /** Its own database: any other sign-up or admin call would restore the drifted schedule for the route under test. */
-  purgeDrift: { port: PORTS.purgeDrift, database: PURGE_DRIFT_DATABASE, turnstile: false, secretSeed: true },
+  purgeDrift: { port: PORTS.purgeDrift, database: PURGE_DRIFT_DATABASE, turnstile: false },
   /** Its own database: the settings and texts its tests change would show on every other project's pages. */
-  settings: { port: PORTS.settings, database: "e2e-settings", turnstile: false, secretSeed: true },
-  /** No seed and no subscribers, so the plugin generates its secret. */
-  freshSecret: { port: PORTS.freshSecret, database: "e2e-fresh-secret", turnstile: false, secretSeed: false },
+  settings: { port: PORTS.settings, database: "e2e-settings", turnstile: false },
+  /** Its own database, so that no request but its test stores a secret in it. */
+  freshSecret: { port: PORTS.freshSecret, database: "e2e-fresh-secret", turnstile: false },
 } as const satisfies Readonly<Record<string, FixtureServer>>;
 
-/**
- * What every fixture server is started with. An empty `WAITLIST_SECRET` overrides one inherited from the shell, which
- * the plugin would otherwise adopt.
- */
-export const fixtureServerEnv = ({ port, database, secretSeed }: Omit<FixtureServer, "turnstile">) => ({
+/** What every fixture server is started with. */
+export const fixtureServerEnv = ({ port, database }: Pick<FixtureServer, "port" | "database">) => ({
   DATABASE_URL: `file:./${databaseFile(database)}`,
   EMDASH_SITE_URL: `http://localhost:${port}`,
   EMDASH_ENCRYPTION_KEY: ENCRYPTION_TEST_KEY,
-  WAITLIST_SECRET: secretSeed ? WAITLIST_TEST_SECRET : "",
   WAITLIST_TURNSTILE_VERIFY_URL: TURNSTILE_VERIFY_URL,
 });

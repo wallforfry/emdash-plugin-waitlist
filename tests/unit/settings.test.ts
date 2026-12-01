@@ -1,8 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { READ_SETTING_KEYS, readRawSettings, readSettings } from "../../src/core/settings.js";
+import { readRawSettings, readSettingKeys, readSettings } from "../../src/core/settings.js";
 import type { RawSettings } from "../../src/core/settings.js";
 
-const site = { name: "Acme", host: "acme.test", turnstileSecretSet: false };
+const site = {
+  name: "Acme",
+  host: "acme.test",
+  turnstileSecretSet: false,
+  languages: { locales: ["en"], defaultLocale: "en" },
+};
 const read = (raw: RawSettings, facts = site) => readSettings(raw, facts);
 
 describe("readSettings", () => {
@@ -18,21 +23,29 @@ describe("readSettings", () => {
         purgeSchedule: "17 3 * * *",
         turnstileSiteKeyWithoutSecret: false,
       },
+      stored: {},
       dropped: [],
     }));
   test("falls back to the host when the site has no name", () =>
     expect(read({}, { ...site, name: "" }).settings.siteName).toBe("acme.test"));
   test("the configured site name wins", () => expect(read({ siteName: " Mine " }).settings.siteName).toBe("Mine"));
-  test("locales: the first is the default", () => {
-    const { settings, dropped } = read({ locales: "fr,en" });
-    expect(settings).toMatchObject({ locales: ["fr", "en"], defaultLocale: "fr" });
-    expect(dropped).toEqual([]);
+  test("the languages are the site's, whatever is stored", () => {
+    const languages = { locales: ["de", "fr"], defaultLocale: "fr" };
+    const stale: Readonly<Record<string, unknown>> = { locales: "en" };
+    expect(read(stale, { ...site, languages }).settings).toMatchObject({
+      locales: ["de", "fr"],
+      defaultLocale: "fr",
+    });
   });
-  test.each(["de", "en,en", "en,de"])("locales %s is dropped", (locales) => {
-    const { settings, dropped } = read({ locales });
-    expect(settings).toMatchObject({ locales: ["en"], defaultLocale: "en" });
-    expect(dropped).toEqual(["locales"]);
-  });
+  test("stored keeps only the valid values actually stored", () =>
+    expect(read({ siteName: " Mine ", pendingTtlDays: 0, purgeSchedule: "0 4 * * 1" }).stored).toEqual({
+      siteName: "Mine",
+      purgeSchedule: "0 4 * * 1",
+    }));
+  test("texts of any language tag are read, a key that is no language tag is not", () =>
+    expect(
+      read({ "messages.pt-BR": { "form.submit": "Vai" }, "messages.not a tag": { "form.submit": "x" } }).settings.messages,
+    ).toEqual({ "pt-BR": { "form.submit": "Vai" } }));
   test.each(["abc", 0, 91, "14", 1.5])("pendingTtlDays %j falls back to 7", (value) => {
     const { settings, dropped } = read({ pendingTtlDays: value });
     expect(settings.pendingTtlDays).toBe(7);
@@ -93,7 +106,7 @@ describe("readSettings", () => {
     expect(dropped).toEqual(["replyTo", "pendingTtlDays"]);
   });
   test("the settings survive JSON.stringify unchanged", () => {
-    const { settings } = read({ locales: "fr,en", replyTo: "a@b.co", "messages.en": { "form.submit": "Go" } });
+    const { settings } = read({ replyTo: "a@b.co", "messages.en": { "form.submit": "Go" } });
     expect(JSON.parse(JSON.stringify(settings))).toEqual(settings);
   });
 });
@@ -106,15 +119,19 @@ describe("readRawSettings", () => {
       if (key === "replyTo") throw new Error("decryption failed");
       return key === "siteName" ? "Acme" : undefined;
     };
-    const { raw, unreadable } = await readRawSettings(read);
+    const { raw, unreadable } = await readRawSettings(read, ["en"]);
     expect(raw.siteName).toBe("Acme");
     expect(Object.hasOwn(raw, "replyTo")).toBe(false);
     expect(unreadable).toEqual(["replyTo"]);
-    expect(asked).toEqual([...READ_SETTING_KEYS]);
+    expect(asked).toEqual([...readSettingKeys(["en"])]);
   });
 
-  test("never asks for the Turnstile secret", () => expect(READ_SETTING_KEYS).not.toContain("turnstileSecretKey"));
+  test("never asks for the Turnstile secret, nor for the removed locales setting", () =>
+    ["turnstileSecretKey", "locales"].forEach((key) => expect(readSettingKeys(["en"])).not.toContain(key)));
 
-  test("asks for every text language", () =>
-    expect(READ_SETTING_KEYS).toEqual(expect.arrayContaining(["messages.en", "messages.fr"])));
+  test("asks for the texts of every site language, and of no other", () => {
+    const keys = readSettingKeys(["en", "de"]);
+    expect(keys).toEqual(expect.arrayContaining(["messages.en", "messages.de"]));
+    expect(keys).not.toContain("messages.fr");
+  });
 });

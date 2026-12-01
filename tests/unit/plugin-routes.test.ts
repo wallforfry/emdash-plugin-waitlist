@@ -1,24 +1,29 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { I18nConfig } from "emdash";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { subscriberId } from "../../src/core/tokens.js";
 import { createRoutes } from "../../src/plugin/routes.js";
 import { createSecretSource } from "../../src/plugin/secret.js";
 import { confirmedSubscriber, fakeSite, formInput } from "./fake-context.js";
 
+const i18n = vi.hoisted(() => {
+  const state: { config: I18nConfig | null } = { config: null };
+  return state;
+});
+vi.mock("emdash", async (original) => ({ ...(await original<typeof import("emdash")>()), getI18nConfig: () => i18n.config }));
+
 let site: ReturnType<typeof fakeSite>;
 let routes: ReturnType<typeof createRoutes>;
 
 beforeEach(() => {
-  vi.stubEnv("WAITLIST_SECRET", "");
+  i18n.config = null;
   site = fakeSite();
   routes = createRoutes({ basePath: "/waitlist" }, createSecretSource());
 });
 
-afterEach(() => vi.unstubAllEnvs());
-
-const call = (name: string, input: unknown): Promise<unknown> => {
+const call = (name: string, input: unknown, uiLocale?: string): Promise<unknown> => {
   const route = routes[name];
   if (route === undefined) throw new Error(`no route ${name}`);
-  return route.handler(site.request(input));
+  return route.handler(site.request(input, undefined, uiLocale));
 };
 
 const signUp = (email = "ada@example.test") =>
@@ -32,10 +37,21 @@ const locationOf = (response: unknown): unknown => {
   return Array.isArray(headers) ? headers.find(([name]) => name === "location")?.[1] : undefined;
 };
 
-const bannersOf = (response: unknown): readonly unknown[] => {
-  const blocks = property(response, "blocks");
-  return Array.isArray(blocks) ? blocks.filter((block) => property(block, "type") === "banner") : [];
+const listOf = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : []);
+
+/** The page's own blocks, then those of its tab panels. */
+const blocksOf = (response: unknown): readonly unknown[] => {
+  const top = listOf(property(response, "blocks"));
+  return [...top, ...top.flatMap((block) => listOf(property(block, "panels")).flatMap((panel) => listOf(property(panel, "blocks"))))];
 };
+
+const subscribersPanelOf = (response: unknown): readonly unknown[] => {
+  const tabs = listOf(property(response, "blocks")).find((block) => property(block, "type") === "tab");
+  return listOf(property(listOf(property(tabs, "panels"))[0], "blocks"));
+};
+
+const bannersOf = (response: unknown): readonly unknown[] =>
+  subscribersPanelOf(response).filter((block) => property(block, "type") === "banner");
 
 const confirmTokenOf = (text: string | undefined): string => {
   const match = /confirm\?t=([^&\s]+)/.exec(text ?? "");
@@ -113,17 +129,25 @@ describe("no signing secret for existing subscribers", () => {
 
   test("subscribe answers unavailable", async () => {
     expect(locationOf(await signUp())).toBe("/?waitlist=error&field=unavailable");
-    expect(errors()[0]).toContain("WAITLIST_SECRET");
+    expect(errors()[0]).toContain("No signing secret is stored");
     expect(site.mails).toEqual([]);
   });
 
-  test("the admin page shows the reason as an error banner", async () => {
+  test("the Subscribers tab shows the reason as an error banner, in the admin's language", async () => {
     expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
       {
         type: "banner",
         variant: "error",
-        title: "The waiting list is unavailable",
-        description: expect.stringContaining("WAITLIST_SECRET"),
+        title: "The waitlist is unavailable",
+        description: expect.stringContaining("No signing secret is stored, but subscribers exist"),
+      },
+    ]);
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }, "fr"))).toEqual([
+      {
+        type: "banner",
+        variant: "error",
+        title: "La liste d'attente est indisponible",
+        description: expect.stringContaining("Aucun secret de signature n'est enregistré"),
       },
     ]);
   });
@@ -139,7 +163,6 @@ describe("a GET on a fresh store", () => {
   const storedSecret = () => site.request(null).storage["meta"]?.get("secret");
 
   test("export-download answers 503 and stores no secret", async () => {
-    vi.stubEnv("WAITLIST_SECRET", "seed".repeat(8));
     expect(await call("export-download", { e: "0", s: "x" })).toMatchObject({ status: 503 });
     expect(await storedSecret()).toBeNull();
   });
@@ -178,10 +201,9 @@ describe("the admin page", () => {
   });
 
   test("words the undecryptable Turnstile secret banner in the admin's language", async () => {
-    await site.settings.access.set("locales", "fr,en");
     await site.settings.access.set("turnstileSiteKey", "site-key");
     site.settings.fail("turnstileSecretKey");
-    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }, "fr"))).toEqual([
       {
         type: "banner",
         variant: "error",
@@ -196,11 +218,19 @@ describe("the admin page", () => {
     expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([]);
   });
 
-  test("follows the first configured language", async () => {
-    await site.settings.access.set("locales", "fr,en");
-    expect(property(await call("admin", { type: "page_load", page: "/" }), "blocks")).toContainEqual({
-      type: "header",
-      text: "Liste d'attente",
-    });
+  test.each([
+    ["fr", "Liste d'attente"],
+    ["fr-CA", "Liste d'attente"],
+    ["de", "Waitlist"],
+    [undefined, "Waitlist"],
+  ])("follows the admin language %s, never the site's", async (uiLocale, title) => {
+    i18n.config = { locales: ["fr", "en"], defaultLocale: "fr" };
+    expect(blocksOf(await call("admin", { type: "page_load", page: "/" }, uiLocale))).toContainEqual({ type: "header", text: title });
+  });
+
+  test("opens on the Subscribers tab", async () => {
+    const tabs = blocksOf(await call("admin", { type: "page_load", page: "/" })).find((block) => property(block, "type") === "tab");
+    expect(property(tabs, "default_tab")).toBe(0);
+    expect(property(listOf(property(tabs, "panels"))[0], "label")).toBe("Subscribers");
   });
 });
