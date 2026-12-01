@@ -1,0 +1,145 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { subscriberId } from "../../src/core/tokens.js";
+import { createRoutes } from "../../src/plugin/routes.js";
+import { createSecretSource } from "../../src/plugin/secret.js";
+import { confirmedSubscriber, fakeSite, formInput } from "./fake-context.js";
+
+let site: ReturnType<typeof fakeSite>;
+let routes: ReturnType<typeof createRoutes>;
+
+beforeEach(() => {
+  vi.stubEnv("WAITLIST_SECRET", "");
+  site = fakeSite();
+  routes = createRoutes({ basePath: "/waitlist" }, createSecretSource());
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+const call = (name: string, input: unknown): Promise<unknown> => {
+  const route = routes[name];
+  if (route === undefined) throw new Error(`no route ${name}`);
+  return route.handler(site.request(input));
+};
+
+const signUp = (email = "ada@example.test") =>
+  call("subscribe", formInput({ email, consent: "on", locale: "en", returnTo: "/" }));
+
+const property = (value: unknown, name: string): unknown =>
+  typeof value === "object" && value !== null && name in value ? Reflect.get(value, name) : undefined;
+
+const locationOf = (response: unknown): unknown => {
+  const headers = property(response, "headers");
+  return Array.isArray(headers) ? headers.find(([name]) => name === "location")?.[1] : undefined;
+};
+
+const bannersOf = (response: unknown): readonly unknown[] => {
+  const blocks = property(response, "blocks");
+  return Array.isArray(blocks) ? blocks.filter((block) => property(block, "type") === "banner") : [];
+};
+
+const confirmTokenOf = (text: string | undefined): string => {
+  const match = /confirm\?t=([^&\s]+)/.exec(text ?? "");
+  if (match?.[1] === undefined) throw new Error("no confirmation link");
+  return decodeURIComponent(match[1]);
+};
+
+const errors = () => site.lines.filter((line) => line.level === "error").map((line) => line.message);
+
+const seedSubscriber = async () => {
+  const email = "old@example.test";
+  await site.store.compareAndSet(subscriberId("o".repeat(32), email), null, confirmedSubscriber(email));
+};
+
+describe("settings read from the EmDash admin", () => {
+  test("the sign-up mail names the site from the settings", async () => {
+    await site.settings.access.set("siteName", "Zephyr");
+    expect(locationOf(await signUp())).toBe("/?waitlist=ok");
+    expect(site.mails[0]?.subject).toBe("Confirm your subscription to Zephyr");
+  });
+
+  test("a setting changed between two requests applies to the next one", async () => {
+    await site.settings.access.set("siteName", "One");
+    await signUp("a@example.test");
+    await site.settings.access.set("siteName", "Two");
+    await signUp("b@example.test");
+    expect(site.mails.map((mail) => mail.subject)).toEqual([
+      "Confirm your subscription to One",
+      "Confirm your subscription to Two",
+    ]);
+  });
+
+  test("an unreadable setting counts as unset and is logged once", async () => {
+    site.settings.fail("siteName");
+    await signUp();
+    expect(site.mails[0]?.subject).toBe("Confirm your subscription to Acme");
+    expect(site.lines.filter((line) => line.level === "warn" && line.message.includes("siteName"))).toHaveLength(1);
+  });
+
+  test("an invalid stored value falls back to its default and is logged", async () => {
+    await site.settings.access.set("pendingTtlDays", 0);
+    await signUp();
+    expect(site.mails[0]?.text).toContain("7 days");
+    expect(site.lines).toContainEqual({ level: "warn", message: expect.stringContaining("pendingTtlDays") });
+  });
+});
+
+describe("an undecryptable Turnstile secret", () => {
+  test("refuses sign-ups, yet confirmation keeps working", async () => {
+    await signUp();
+    const token = confirmTokenOf(site.mails[0]?.text);
+    await site.settings.access.set("turnstileSiteKey", "site-key");
+    site.settings.fail("turnstileSecretKey");
+
+    expect(locationOf(await signUp("bob@example.test"))).toBe("/?waitlist=error&field=unavailable");
+    expect(errors()).toEqual([
+      "Waitlist sign-up refused: the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)",
+    ]);
+    expect(locationOf(await call("confirm", formInput({ token, locale: "en" })))).toBe(
+      "/waitlist/done?r=confirmed&l=en",
+    );
+  });
+});
+
+describe("no signing secret for existing subscribers", () => {
+  beforeEach(seedSubscriber);
+
+  test("subscribe answers unavailable", async () => {
+    expect(locationOf(await signUp())).toBe("/?waitlist=error&field=unavailable");
+    expect(errors()[0]).toContain("WAITLIST_SECRET");
+    expect(site.mails).toEqual([]);
+  });
+
+  test("the admin page shows the reason as an error banner", async () => {
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
+      {
+        type: "banner",
+        variant: "error",
+        title: "The waiting list is unavailable",
+        description: expect.stringContaining("WAITLIST_SECRET"),
+      },
+    ]);
+  });
+
+  test("export throws UNAVAILABLE", async () =>
+    expect(call("export", {})).rejects.toMatchObject({ code: "UNAVAILABLE", status: 503 }));
+
+  test("confirm answers 503", async () =>
+    expect(await call("confirm", formInput({ token: "x" }))).toMatchObject({ status: 503 }));
+});
+
+describe("the admin page", () => {
+  test("warns when a Turnstile site key has no secret key", async () => {
+    await site.settings.access.set("turnstileSiteKey", "site-key");
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
+      { type: "banner", variant: "alert", description: expect.stringContaining("secret key") },
+    ]);
+  });
+
+  test("follows the first configured language", async () => {
+    await site.settings.access.set("locales", "fr,en");
+    expect(property(await call("admin", { type: "page_load", page: "/" }), "blocks")).toContainEqual({
+      type: "header",
+      text: "Liste d'attente",
+    });
+  });
+});

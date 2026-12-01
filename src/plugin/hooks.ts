@@ -1,7 +1,9 @@
 import type { PluginContext, PluginHooks } from "emdash";
 import { purgePending } from "../core/subscribers.js";
-import { currentEnvironment, provisionalSettings, storeOf } from "./context.js";
+import { storeOf } from "./context.js";
 import { policyOf } from "./policy.js";
+import type { SecretSource } from "./secret.js";
+import { loadSettings } from "./settings.js";
 
 export const PURGE_TASK = "purge";
 
@@ -37,20 +39,21 @@ export const createPurgeScheduler = (): PurgeScheduler => {
 /** One per process, shared by the hooks and the routes. */
 export const ensurePurgeScheduled = createPurgeScheduler();
 
-const schedulePurge = (_event: unknown, ctx: PluginContext) =>
-  ensurePurgeScheduled(ctx, provisionalSettings(ctx).purgeSchedule);
+const schedulePurge = async (_event: unknown, ctx: PluginContext) =>
+  ensurePurgeScheduled(ctx, (await loadSettings(ctx)).settings.purgeSchedule);
 
-export const createHooks = (): PluginHooks => ({
+export const createHooks = (secretOf: SecretSource): PluginHooks => ({
   "plugin:install": schedulePurge,
   "plugin:activate": schedulePurge,
   cron: async (event, ctx) => {
     if (event.name !== PURGE_TASK) return;
-    const environment = currentEnvironment();
-    if (!environment.ok) {
-      ctx.log.error(`Waitlist purge skipped: ${environment.reason}`);
+    const secret = await secretOf(ctx);
+    if (!secret.ok) {
+      ctx.log.error(`Waitlist purge skipped: ${secret.reason}`);
       return;
     }
-    const purged = await purgePending(storeOf(ctx), policyOf(provisionalSettings(ctx), environment.secret), { now: new Date() });
+    const { settings } = await loadSettings(ctx);
+    const purged = await purgePending(storeOf(ctx), policyOf(settings, secret.secret), { now: new Date() });
     ctx.log.info("Purged expired waitlist sign-ups", { purged });
   },
 });

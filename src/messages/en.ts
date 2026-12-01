@@ -54,4 +54,7 @@ export const en: Messages = {
   "admin.locale": "Language",
   "admin.createdAt": "Signed up",
   "admin.confirmedAt": "Confirmed",
+  "admin.unavailable": "The waiting list is unavailable",
+  "admin.turnstileWithoutSecret":
+    "Turnstile is off: the site key is set, but the secret key is not. Enter the secret key in the settings to turn it on.",
 };

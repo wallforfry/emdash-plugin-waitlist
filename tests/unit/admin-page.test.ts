@@ -4,7 +4,7 @@ import { subscribe } from "../../src/core/subscribers.js";
 import { subscriberId, verifyExport } from "../../src/core/tokens.js";
 import { formatMessage, resolveMessages } from "../../src/messages/index.js";
 import { handleAdmin, type AdminDeps } from "../../src/plugin/admin.js";
-import { readInteraction } from "../../src/plugin/admin-page.js";
+import { readInteraction, renderUnavailableAdminPage } from "../../src/plugin/admin-page.js";
 import { policyOf } from "../../src/plugin/policy.js";
 import { memoryStore } from "./memory-store.js";
 import { settingsOf } from "./settings-fixture.js";
@@ -34,6 +34,7 @@ const deps = (now = T0): AdminDeps => ({
   store,
   policy: POLICY,
   pendingTtlDays: SETTINGS.pendingTtlDays,
+  turnstileWithoutSecret: false,
   messages: MESSAGES,
   now,
   downloadEndpoint: ENDPOINT,
@@ -107,6 +108,21 @@ describe("handleAdmin", () => {
     expect(validateBlockResponse(await handleAdmin(deps(), input), {}).errors).toEqual([]);
   });
 
+  test("the Turnstile warning and the unavailable page pass EmDash's Block Kit validation", async () => {
+    const warned = await handleAdmin({ ...deps(), turnstileWithoutSecret: true }, { type: "page_load", page: "/" });
+    expect(blockOf(warned, "banner")).toEqual({
+      type: "banner",
+      variant: "alert",
+      description: MESSAGES["admin.turnstileWithoutSecret"],
+    });
+    expect(validateBlockResponse(warned, {}).errors).toEqual([]);
+    expect(validateBlockResponse(renderUnavailableAdminPage(MESSAGES, "WAITLIST_SECRET is required"), {}).errors).toEqual([]);
+  });
+
+  test("no banner shows while Turnstile is configured consistently", async () =>
+    expect(blocksOf(await handleAdmin(deps(), { type: "page_load", page: "/" })).map((block) => block["type"])).not.toContain(
+      "banner",
+    ));
 
   test("the header carries the title and the stats render the counts", async () => {
     await seed(3, 2);

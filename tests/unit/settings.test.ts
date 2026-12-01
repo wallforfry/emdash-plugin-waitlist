@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { readSettings } from "../../src/core/settings.js";
+import { READ_SETTING_KEYS, readRawSettings, readSettings } from "../../src/core/settings.js";
 import type { RawSettings } from "../../src/core/settings.js";
 
 const site = { name: "Acme", host: "acme.test", turnstileSecretSet: false };
@@ -96,4 +96,25 @@ describe("readSettings", () => {
     const { settings } = read({ locales: "fr,en", replyTo: "a@b.co", "messages.en": { "form.submit": "Go" } });
     expect(JSON.parse(JSON.stringify(settings))).toEqual(settings);
   });
+});
+
+describe("readRawSettings", () => {
+  test("reads each key apart, keeps what it read and names what it could not", async () => {
+    const asked: string[] = [];
+    const read = async (key: string) => {
+      asked.push(key);
+      if (key === "replyTo") throw new Error("decryption failed");
+      return key === "siteName" ? "Acme" : undefined;
+    };
+    const { raw, unreadable } = await readRawSettings(read);
+    expect(raw.siteName).toBe("Acme");
+    expect(Object.hasOwn(raw, "replyTo")).toBe(false);
+    expect(unreadable).toEqual(["replyTo"]);
+    expect(asked).toEqual([...READ_SETTING_KEYS]);
+  });
+
+  test("never asks for the Turnstile secret", () => expect(READ_SETTING_KEYS).not.toContain("turnstileSecretKey"));
+
+  test("asks for every text language", () =>
+    expect(READ_SETTING_KEYS).toEqual(expect.arrayContaining(["messages.en", "messages.fr"])));
 });

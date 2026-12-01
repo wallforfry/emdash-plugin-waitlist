@@ -9,6 +9,7 @@ export type AdminDeps = Readonly<{
   store: SubscriberStore;
   policy: Policy;
   pendingTtlDays: number;
+  turnstileWithoutSecret: boolean;
   messages: Messages;
   now: Date;
   /** Absolute URL of the public `export-download` route. */
@@ -65,6 +66,7 @@ export const handleAdmin = async (deps: AdminDeps, input: unknown) => {
     downloadUrl: signedDownloadUrl(deps),
     downloadTtlMinutes: EXPORT_LINK_TTL_MS / 60_000,
     pendingTtlDays: deps.pendingTtlDays,
+    turnstileWithoutSecret: deps.turnstileWithoutSecret,
     ...(toast === undefined ? {} : { toast }),
   });
 };

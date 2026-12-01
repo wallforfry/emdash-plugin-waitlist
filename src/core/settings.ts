@@ -19,6 +19,12 @@ export type SettingKey = (typeof SETTING_KEYS)[number];
 
 export type RawSettings = Readonly<Partial<Record<SettingKey | `messages.${Locale}`, unknown>>>;
 
+/** The stored keys the reader takes. The Turnstile secret is not one: each adapter reads it apart. */
+export const READ_SETTING_KEYS = [
+  ...SETTING_KEYS.filter((key) => key !== "turnstileSecretKey"),
+  ...LOCALES.map((locale) => `messages.${locale}` as const),
+] as const;
+
 export type SiteFacts = Readonly<{ name: string; host: string; turnstileSecretSet: boolean }>;
 
 export type Settings = Readonly<{
@@ -51,7 +57,7 @@ const localesSchema = z
 
 type Read<T> = Readonly<{ value: T | undefined; dropped: readonly string[] }>;
 
-const isUnset = (raw: unknown): boolean => raw === undefined || raw === null || raw === "";
+export const isUnset = (raw: unknown): boolean => raw === undefined || raw === null || raw === "";
 
 const readField = <T>(key: string, raw: unknown, schema: z.ZodType<T>): Read<T> => {
   if (isUnset(raw)) {
@@ -112,5 +118,24 @@ export const readSettings = (raw: RawSettings, site: SiteFacts): Readonly<{ sett
       turnstileSiteKeyWithoutSecret: siteKey.value !== undefined && !site.turnstileSecretSet,
     },
     dropped: [siteName, locales, replyTo, pendingTtlDays, purgeSchedule, siteKey, en, fr].flatMap((read) => read.dropped),
+  };
+};
+
+export type RawRead = Readonly<{ raw: RawSettings; unreadable: readonly string[] }>;
+
+/** Reads each key on its own, so one value that cannot be read or decrypted leaves the others intact. */
+export const readRawSettings = async (read: (key: string) => Promise<unknown>): Promise<RawRead> => {
+  const results = await Promise.all(
+    READ_SETTING_KEYS.map(async (key) => {
+      try {
+        return { key, ok: true, value: await read(key) } as const;
+      } catch {
+        return { key, ok: false } as const;
+      }
+    }),
+  );
+  return {
+    raw: Object.fromEntries(results.flatMap((result) => (result.ok ? [[result.key, result.value]] : []))),
+    unreadable: results.flatMap((result) => (result.ok ? [] : [result.key])),
   };
 };

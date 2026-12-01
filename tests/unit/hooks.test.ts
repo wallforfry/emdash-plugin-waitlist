@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, test } from "vitest";
-import { createPurgeScheduler, PURGE_TASK, type SchedulingContext } from "../../src/plugin/hooks.js";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { createHooks, createPurgeScheduler, PURGE_TASK, type SchedulingContext } from "../../src/plugin/hooks.js";
+import { createSecretSource } from "../../src/plugin/secret.js";
+import { fakeSite } from "./fake-context.js";
 
 type Task = Readonly<{ name: string; schedule: string }>;
 type Line = Readonly<{ level: string; message: string }>;
@@ -82,5 +84,53 @@ describe("ensurePurgeScheduled", () => {
   ])("a failure while %s is logged, never thrown", async (_phase, overrides) => {
     await expect(ensurePurgeScheduled(context(fakeCron(overrides)), SCHEDULE)).resolves.toBeUndefined();
     expect(lines).toEqual([{ level: "error", message: expect.stringContaining("purge") }]);
+  });
+});
+
+const PENDING = {
+  email: "late@example.test",
+  locale: "en",
+  status: "pending",
+  createdAt: "2020-01-01T00:00:00.000Z",
+  confirmedAt: null,
+  confirmTokenHash: "h",
+} as const;
+
+describe("createHooks", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const run = async (site: ReturnType<typeof fakeSite>) => {
+    const { cron } = createHooks(createSecretSource());
+    if (typeof cron !== "function") throw new Error("no cron handler");
+    await cron({ name: PURGE_TASK, scheduledAt: "2026-12-01T03:17:00.000Z" }, site.request({}));
+  };
+
+  test("the purge is skipped and logged when no signing secret can be had", async () => {
+    vi.stubEnv("WAITLIST_SECRET", "");
+    const site = fakeSite();
+    await site.store.compareAndSet("late", null, PENDING);
+    await run(site);
+    expect(site.store.all()).toHaveLength(1);
+    expect(site.lines).toEqual([{ level: "error", message: expect.stringContaining("Waitlist purge skipped: WAITLIST_SECRET") }]);
+  });
+
+  test("the purge follows the pending days from the settings", async () => {
+    vi.stubEnv("WAITLIST_SECRET", "w".repeat(32));
+    const site = fakeSite();
+    const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    await site.store.compareAndSet("recent", null, { ...PENDING, createdAt: tenDaysAgo });
+    await site.store.compareAndSet("late", null, PENDING);
+    await site.settings.access.set("pendingTtlDays", 30);
+    await run(site);
+    expect(site.store.all().map((entry) => entry.id)).toEqual(["recent"]);
+  });
+
+  test("install schedules the purge on the schedule from the settings", async () => {
+    const site = fakeSite();
+    await site.settings.access.set("purgeSchedule", "5 4 * * *");
+    const install = createHooks(createSecretSource())["plugin:install"];
+    if (typeof install !== "function") throw new Error("no install handler");
+    await install({}, { ...site.request({}), cron: fakeCron() });
+    expect(scheduled).toEqual([{ name: PURGE_TASK, schedule: "5 4 * * *" }]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import pkg from "../../package.json" with { type: "json" };
+import { readSettings, SETTING_KEYS } from "../../src/core/settings.js";
 import { createPlugin } from "../../src/plugin/index.js";
 
 const plugin = createPlugin({ basePath: "/waitlist" });
@@ -19,6 +20,38 @@ describe("createPlugin", () => {
 
   test("labels the admin page with a static name, since no setting is read yet", () =>
     expect(plugin.admin.pages).toEqual([{ path: "/", label: "Waiting list", icon: "envelope" }]));
+
+  test("declares one admin setting per setting key, none with a default", () => {
+    const schema = plugin.admin.settingsSchema ?? {};
+    expect(Object.keys(schema)).toEqual([...SETTING_KEYS]);
+    Object.values(schema).forEach((field) => {
+      expect(field).not.toHaveProperty("default");
+      expect(field.description).toMatch(/Default: /);
+    });
+  });
+
+  test("offers the four language choices, the first one being the default", () =>
+    expect(plugin.admin.settingsSchema?.["locales"]).toMatchObject({
+      type: "select",
+      options: [
+        { value: "en", label: "English" },
+        { value: "fr", label: "French" },
+        { value: "en,fr", label: "English and French" },
+        { value: "fr,en", label: "French and English" },
+      ],
+    }));
+
+  test("every language choice is one the reader accepts", () => {
+    const field = plugin.admin.settingsSchema?.["locales"];
+    const values = field?.type === "select" ? field.options.map((option) => option.value) : [];
+    expect(values).toHaveLength(4);
+    values.forEach((locales) =>
+      expect(readSettings({ locales }, { name: "Acme", host: "acme.test", turnstileSecretSet: false }).dropped).toEqual([]),
+    );
+  });
+
+  test("keeps the Turnstile secret key encrypted", () =>
+    expect(plugin.admin.settingsSchema?.["turnstileSecretKey"]?.type).toBe("secret"));
 
   test("registers the purge on install and activate, and the cron handler", () =>
     expect(Object.keys(plugin.hooks).sort()).toEqual(["cron", "plugin:activate", "plugin:install"]));

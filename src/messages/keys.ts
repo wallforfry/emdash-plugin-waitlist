@@ -41,6 +41,8 @@ export const MESSAGE_KEYS = [
   "admin.locale",
   "admin.createdAt",
   "admin.confirmedAt",
+  "admin.unavailable",
+  "admin.turnstileWithoutSecret",
 ] as const;
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];

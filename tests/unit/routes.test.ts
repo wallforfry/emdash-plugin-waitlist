@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test } from "vitest";
 import type { ConfirmationEmail } from "../../src/core/confirmation-email.js";
 import { signExport, subscriberId, unsubscribeToken } from "../../src/core/tokens.js";
 import type { Settings } from "../../src/core/settings.js";
-import { readEnvironment } from "../../src/plugin/environment.js";
 import { exportCsv, handleExportDownload, handleImport } from "../../src/plugin/export-handlers.js";
 import { handleConfirm, handleUnsubscribe } from "../../src/plugin/link-handlers.js";
 import { policyOf } from "../../src/plugin/policy.js";
@@ -11,6 +10,8 @@ import { memoryStore } from "./memory-store.js";
 import { settingsOf } from "./settings-fixture.js";
 
 const SECRET = "s".repeat(32);
+const STORED = { ok: true, secret: SECRET } as const;
+const REFUSED = { ok: false, reason: "WAITLIST_SECRET is required once to adopt existing subscribers" } as const;
 const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
@@ -41,7 +42,8 @@ beforeEach(() => {
 const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
   settings: BILINGUAL,
   basePath: "/waitlist",
-  environment: readEnvironment({ WAITLIST_SECRET: SECRET }),
+  secret: STORED,
+  turnstileSecret: null,
   store,
   mailer: { send: async (message) => void recorder.mails.push(message) },
   siteUrl: SITE,
@@ -56,7 +58,7 @@ const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
 const withTurnstile = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps =>
   deps({
     settings: settingsOf({ turnstileSiteKey: "site-key" }, true),
-    environment: readEnvironment({ WAITLIST_SECRET: SECRET, TURNSTILE_SECRET_KEY: "ts" }),
+    turnstileSecret: "ts",
     ...overrides,
   });
 
@@ -64,22 +66,6 @@ const expectNothingHappened = () => {
   expect(store.all()).toEqual([]);
   expect(recorder.mails).toEqual([]);
 };
-
-describe("readEnvironment", () => {
-  test("reads both secrets", () =>
-    expect(readEnvironment({ WAITLIST_SECRET: SECRET, TURNSTILE_SECRET_KEY: "ts" })).toEqual({
-      ok: true,
-      secret: SECRET,
-      turnstileSecret: "ts",
-    }));
-  test("the Turnstile secret is optional", () =>
-    expect(readEnvironment({ WAITLIST_SECRET: SECRET })).toEqual({ ok: true, secret: SECRET, turnstileSecret: null }));
-  test.each([{}, { WAITLIST_SECRET: "" }, { WAITLIST_SECRET: "s".repeat(31) }])("refuses %j", (env) => {
-    const environment = readEnvironment(env);
-    expect(environment.ok).toBe(false);
-    expect(JSON.stringify(environment)).not.toContain("sss");
-  });
-});
 
 describe("handleSubscribe", () => {
   test("a valid sign-up stores a pending subscriber, sends one mail and redirects to success", async () => {
@@ -113,11 +99,16 @@ describe("handleSubscribe", () => {
   });
 
   test.each<[string, (overrides: Partial<SubscribeDeps>) => SubscribeDeps, Partial<SubscribeDeps>, string]>([
-    ["no secret", deps, { environment: readEnvironment({}) }, "WAITLIST_SECRET"],
-    ["a short secret", deps, { environment: readEnvironment({ WAITLIST_SECRET: "short" }) }, "WAITLIST_SECRET"],
+    ["no signing secret", deps, { secret: REFUSED }, "WAITLIST_SECRET"],
     ["no site URL", deps, { siteUrl: "" }, "site URL"],
     ["no mail provider", deps, { mailer: undefined }, "email"],
-    ["no Turnstile secret", withTurnstile, { environment: readEnvironment({ WAITLIST_SECRET: SECRET }) }, "TURNSTILE_SECRET_KEY"],
+    ["no Turnstile secret", withTurnstile, { turnstileSecret: null }, "Turnstile secret key is missing"],
+    [
+      "an undecryptable Turnstile secret",
+      withTurnstile,
+      { turnstileSecret: "unreadable" },
+      "the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)",
+    ],
   ])("%s answers unavailable, writes and sends nothing, and logs once", async (_name, build, overrides, named) => {
     expect(await handleSubscribe(build(overrides), signUp({ returnTo: "/join" }))).toBe(
       "/join?waitlist=error&field=unavailable",
@@ -224,7 +215,7 @@ describe("handleSubscribe", () => {
 const linkDeps = (overrides: Partial<Parameters<typeof handleConfirm>[0]> = {}) => ({
   settings: BILINGUAL,
   basePath: "/waitlist",
-  environment: readEnvironment({ WAITLIST_SECRET: SECRET }),
+  secret: STORED,
   store,
   now: T0,
   log: { error: (message: string) => void recorder.errors.push(message) },
@@ -269,7 +260,7 @@ describe("handleConfirm", () => {
     }));
 
   test("without a secret it answers 503 and logs", async () => {
-    expect(await handleConfirm(linkDeps({ environment: readEnvironment({}) }), form({ token: "x" }))).toEqual({
+    expect(await handleConfirm(linkDeps({ secret: REFUSED }), form({ token: "x" }))).toEqual({
       status: 503,
     });
     expect(recorder.errors).toHaveLength(1);

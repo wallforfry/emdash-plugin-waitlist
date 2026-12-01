@@ -4,14 +4,14 @@ import type { Settings } from "../core/settings.js";
 import type { SubscriberStore } from "../core/store.js";
 import { formValue, type FormEntry } from "../core/subscribe-form.js";
 import { confirm, unsubscribe, type Policy } from "../core/subscribers.js";
-import type { Environment } from "./environment.js";
 import { policyOf } from "./policy.js";
+import type { SecretOutcome } from "./secret.js";
 import type { ErrorLog } from "./subscribe-handler.js";
 
 export type LinkDeps = Readonly<{
   settings: Pick<Settings, "locales" | "defaultLocale" | "pendingTtlDays">;
   basePath: string;
-  environment: Environment;
+  secret: SecretOutcome;
   store: SubscriberStore;
   now: Date;
   log: ErrorLog;
@@ -25,11 +25,11 @@ const doneLocation = (deps: LinkDeps, result: LinkResult, requestedLocale: strin
 const answerLink =
   (action: string, run: (deps: LinkDeps, policy: Policy, token: string) => Promise<LinkResult>) =>
   async (deps: LinkDeps, entries: readonly FormEntry[]): Promise<LinkOutcome> => {
-    if (!deps.environment.ok) {
-      deps.log.error(`Waitlist ${action} refused: ${deps.environment.reason}`);
+    if (!deps.secret.ok) {
+      deps.log.error(`Waitlist ${action} refused: ${deps.secret.reason}`);
       return { status: 503 };
     }
-    const result = await run(deps, policyOf(deps.settings, deps.environment.secret), formValue(entries, LINK_FIELDS.token));
+    const result = await run(deps, policyOf(deps.settings, deps.secret.secret), formValue(entries, LINK_FIELDS.token));
     return { status: 303, location: doneLocation(deps, result, formValue(entries, LINK_FIELDS.locale)) };
   };
 

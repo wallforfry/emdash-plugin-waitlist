@@ -7,8 +7,9 @@ import { subscribe } from "../core/subscribers.js";
 import { unsubscribeToken } from "../core/tokens.js";
 import { verifyTurnstile } from "../core/turnstile.js";
 import { resolveMessages } from "../messages/index.js";
-import type { Environment } from "./environment.js";
 import { policyOf, TURNSTILE_TIMEOUT_MS } from "./policy.js";
+import type { SecretOutcome } from "./secret.js";
+import { UNREADABLE, type TurnstileSecret } from "./settings.js";
 
 export type Mailer = Readonly<{ send(message: ConfirmationEmail): Promise<void> }>;
 export type ErrorLog = Readonly<{ error(message: string): void }>;
@@ -16,7 +17,8 @@ export type ErrorLog = Readonly<{ error(message: string): void }>;
 export type SubscribeDeps = Readonly<{
   settings: Settings;
   basePath: string;
-  environment: Environment;
+  secret: SecretOutcome;
+  turnstileSecret: TurnstileSecret;
   store: SubscriberStore;
   mailer: Mailer | undefined;
   siteUrl: string;
@@ -34,23 +36,27 @@ type Readiness = Readonly<
 >;
 type Ready = Extract<Readiness, { ok: true }>;
 
+/** An unreadable Turnstile secret refuses sign-ups rather than silently dropping the bot check. */
 const missingPrerequisites = (deps: SubscribeDeps): readonly string[] => [
-  ...(deps.environment.ok ? [] : [deps.environment.reason]),
+  ...(deps.secret.ok ? [] : [deps.secret.reason]),
   ...(deps.siteUrl === "" ? ["the site URL is not configured in EmDash"] : []),
   ...(deps.mailer === undefined ? ["no email provider is configured in EmDash"] : []),
-  ...(deps.settings.turnstile !== false && deps.environment.ok && deps.environment.turnstileSecret === null
-    ? ["TURNSTILE_SECRET_KEY is missing while Turnstile is on"]
+  ...(deps.turnstileSecret === UNREADABLE
+    ? ["the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)"]
+    : []),
+  ...(deps.settings.turnstile !== false && deps.turnstileSecret === null
+    ? ["the Turnstile secret key is missing while Turnstile is on"]
     : []),
 ];
 
 const readiness = (deps: SubscribeDeps): Readiness => {
-  const { environment, mailer, settings } = deps;
+  const { secret, mailer, settings } = deps;
   const missing = missingPrerequisites(deps);
-  return environment.ok && mailer !== undefined && missing.length === 0
+  return secret.ok && mailer !== undefined && missing.length === 0
     ? {
         ok: true,
-        secret: environment.secret,
-        turnstileSecret: settings.turnstile === false ? null : environment.turnstileSecret,
+        secret: secret.secret,
+        turnstileSecret: settings.turnstile === false ? null : deps.turnstileSecret,
         mailer,
       }
     : { ok: false, missing };
