@@ -57,6 +57,7 @@ export const fr: Messages = {
   "admin.confirmedAt": "Confirmation",
   "admin.unavailable": "La liste d'attente est indisponible",
   "admin.signupsRefused": "Les inscriptions sont refusées",
+  "admin.turnstileSecretUnreadable": "la clé secrète Turnstile ne peut pas être déchiffrée (vérifiez EMDASH_ENCRYPTION_KEY)",
   "admin.turnstileWithoutSecret":
     "Turnstile est désactivé : la clé de site est renseignée, mais pas la clé secrète. Saisissez la clé secrète dans les réglages pour l'activer.",
   "admin.texts.title": "Textes",

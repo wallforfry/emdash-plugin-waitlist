@@ -56,6 +56,7 @@ export const en: Messages = {
   "admin.confirmedAt": "Confirmed",
   "admin.unavailable": "The waiting list is unavailable",
   "admin.signupsRefused": "Sign-ups are refused",
+  "admin.turnstileSecretUnreadable": "the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)",
   "admin.turnstileWithoutSecret":
     "Turnstile is off: the site key is set, but the secret key is not. Enter the secret key in the settings to turn it on.",
   "admin.texts.title": "Texts",

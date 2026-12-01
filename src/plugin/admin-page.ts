@@ -1,6 +1,5 @@
 import type { Subscriber } from "../core/store.js";
 import { formatMessage, type Messages } from "../messages/index.js";
-import { TURNSTILE_SECRET_UNREADABLE } from "./settings.js";
 
 export const ACTION = { purge: "purge", delete: "delete", page: "page" } as const;
 
@@ -122,7 +121,7 @@ export const renderAdminPage = (view: AdminView) => ({
             type: "banner",
             variant: "error",
             title: view.messages["admin.signupsRefused"],
-            description: TURNSTILE_SECRET_UNREADABLE,
+            description: view.messages["admin.turnstileSecretUnreadable"],
           },
         ]
       : []),

@@ -44,6 +44,7 @@ export const MESSAGE_KEYS = [
   "admin.unavailable",
   "admin.turnstileWithoutSecret",
   "admin.signupsRefused",
+  "admin.turnstileSecretUnreadable",
   "admin.texts.title",
   "admin.texts.language",
   "admin.texts.en",

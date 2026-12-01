@@ -180,7 +180,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
           policy: policyOf(settings, secret.secret),
           pendingTtlDays: settings.pendingTtlDays,
           turnstileWithoutSecret: settings.turnstileSiteKeyWithoutSecret,
-          turnstileSecretUnreadable: turnstileSecret.kind === "unreadable",
+          turnstileSecretUnreadable: turnstileSecret.kind === "unreadable" && settings.turnstile !== false,
           messages,
           now: new Date(),
           downloadEndpoint: absoluteUrl(ctx, `${ROUTE_PREFIX}/export-download`),

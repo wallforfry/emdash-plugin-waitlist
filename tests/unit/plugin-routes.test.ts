@@ -144,6 +144,7 @@ describe("the admin page", () => {
   });
 
   test("shows the undecryptable Turnstile secret as an error banner, worded like the log", async () => {
+    await site.settings.access.set("turnstileSiteKey", "site-key");
     site.settings.fail("turnstileSecretKey");
     expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
       {
@@ -153,6 +154,25 @@ describe("the admin page", () => {
         description: "the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)",
       },
     ]);
+  });
+
+  test("words the undecryptable Turnstile secret banner in the admin's language", async () => {
+    await site.settings.access.set("locales", "fr,en");
+    await site.settings.access.set("turnstileSiteKey", "site-key");
+    site.settings.fail("turnstileSecretKey");
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
+      {
+        type: "banner",
+        variant: "error",
+        title: "Les inscriptions sont refusées",
+        description: "la clé secrète Turnstile ne peut pas être déchiffrée (vérifiez EMDASH_ENCRYPTION_KEY)",
+      },
+    ]);
+  });
+
+  test("shows no banner for an undecryptable Turnstile secret without a site key, since sign-ups go through", async () => {
+    site.settings.fail("turnstileSecretKey");
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([]);
   });
 
   test("follows the first configured language", async () => {
