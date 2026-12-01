@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { ConditionalWriteResult } from "../core/store.js";
 
-export const MIN_SECRET_LENGTH = 32;
+const MIN_SECRET_LENGTH = 32;
 
 const SECRET_ID = "secret";
 
