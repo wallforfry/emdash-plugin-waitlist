@@ -2,6 +2,7 @@ import type { PluginContext, SettingField } from "emdash";
 import {
   DEFAULT_PENDING_TTL_DAYS,
   DEFAULT_PURGE_SCHEDULE,
+  PENDING_TTL_DAYS_RANGE,
   isUnset,
   readRawSettings,
   readSettings,
@@ -38,9 +39,8 @@ export const SETTINGS_SCHEMA: Record<SettingKey, SettingField> = {
   pendingTtlDays: {
     type: "number",
     label: "Days before an unconfirmed sign-up is purged",
-    description: `From 1 to 90. Default: ${DEFAULT_PENDING_TTL_DAYS}.`,
-    min: 1,
-    max: 90,
+    description: `From ${PENDING_TTL_DAYS_RANGE.min} to ${PENDING_TTL_DAYS_RANGE.max}. Default: ${DEFAULT_PENDING_TTL_DAYS}.`,
+    ...PENDING_TTL_DAYS_RANGE,
   },
   purgeSchedule: {
     type: "string",

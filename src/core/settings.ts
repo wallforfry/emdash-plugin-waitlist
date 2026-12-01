@@ -40,11 +40,12 @@ export type Settings = Readonly<{
 }>;
 
 export const DEFAULT_PENDING_TTL_DAYS = 7;
+export const PENDING_TTL_DAYS_RANGE: Readonly<{ min: number; max: number }> = { min: 1, max: 90 };
 export const DEFAULT_PURGE_SCHEDULE = "17 3 * * *";
 const CRON_FIELDS = 5;
 
 export const emailAddressSchema = z.string().refine((value) => normalizeEmail(value) !== null, "must be a valid e-mail address");
-export const pendingTtlDaysSchema = z.number().int().min(1).max(90);
+export const pendingTtlDaysSchema = z.number().int().min(PENDING_TTL_DAYS_RANGE.min).max(PENDING_TTL_DAYS_RANGE.max);
 export const purgeScheduleSchema = z
   .string()
   .refine((value) => value.trim().split(/\s+/).length === CRON_FIELDS, "must be a 5-field cron expression");

@@ -78,6 +78,14 @@ describe("createPlugin", () => {
     );
   });
 
+  test("the purge delay field states and enforces the range the reader accepts", () => {
+    const field = plugin.admin.settingsSchema?.["pendingTtlDays"];
+    expect(field).toMatchObject({ type: "number", min: 1, max: 90, description: "From 1 to 90. Default: 7." });
+    const dropped = (pendingTtlDays: number) =>
+      readSettings({ pendingTtlDays }, { name: "Acme", host: "acme.test", turnstileSecretSet: false }).dropped;
+    expect([dropped(1), dropped(90), dropped(0), dropped(91)]).toEqual([[], [], ["pendingTtlDays"], ["pendingTtlDays"]]);
+  });
+
   test("keeps the Turnstile secret key encrypted", () =>
     expect(plugin.admin.settingsSchema?.["turnstileSecretKey"]?.type).toBe("secret"));
 
