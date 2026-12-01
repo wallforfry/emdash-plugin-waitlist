@@ -54,7 +54,7 @@
     "typecheck": "tsc --noEmit",
     "check:astro": "astro check --tsconfig tsconfig.astro.json",
     "test": "vitest run tests/unit tests/integration",
-    "pretest:e2e": "pnpm install --frozen-lockfile --offline",
+    "pretest:e2e": "pnpm build && pnpm install --frozen-lockfile --offline",
     "test:e2e": "NODE_OPTIONS=--disable-warning=ExperimentalWarning playwright test"
   },
   "peerDependencies": {

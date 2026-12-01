@@ -3,6 +3,7 @@ import { expectConfiguredSchedule } from "./cron-table.js";
 import { SITE_DATABASE } from "./fixture-env.js";
 import {
   ADMIN_PAGE,
+  ADMIN_RENDER_TIMEOUT,
   address,
   copy,
   csvRow,
@@ -50,12 +51,6 @@ const revealRow = async (page: Page, email: string, pagesLeft = MAX_PAGES): Prom
   await expect(firstRow).not.toHaveText(shown ?? "");
   return revealRow(page, email, pagesLeft - 1);
 };
-
-/**
- * Every load of the admin evaluates the dev server's pre-bundled EmDash admin, 17 MB of unminified script followed
- * by a 37 MB inline source map, which no warm-up caches: about 3 s on an idle laptop, 8 s on a GitHub runner.
- */
-const ADMIN_RENDER_TIMEOUT = 30_000;
 
 const openAdminPage = async (page: Page): Promise<void> => {
   await page.goto(ADMIN_PAGE);

@@ -1,10 +1,11 @@
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
+import { DEFAULT_PURGE_SCHEDULE } from "../../src/core/settings.js";
 import { databaseFile, FIXTURE_DIR } from "./fixture-env.js";
 
-/** `purgeSchedule` resolved from `fixtures/site/astro.config.mjs`, which leaves the default. */
-export const CONFIGURED_SCHEDULE = "17 3 * * *";
+/** The default `purgeSchedule`: no server seeds that setting. */
+export const CONFIGURED_SCHEDULE = DEFAULT_PURGE_SCHEDULE;
 /** Covers the server's own writes to the database, which SQLite serialises. */
 const BUSY_TIMEOUT_MS = 5_000;
 const POLL_TIMEOUT_MS = 10_000;

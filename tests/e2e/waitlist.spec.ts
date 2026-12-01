@@ -1,8 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { TURNSTILE_SCRIPT_URL } from "../../src/astro/form-model.js";
+import { normalizeEmail } from "../../src/core/email-address.js";
 import { SUBSCRIBE_FIELDS } from "../../src/core/subscribe-form.js";
+import { subscriberId, unsubscribeToken } from "../../src/core/tokens.js";
 import { formatMessage, resolveMessages } from "../../src/messages/index.js";
-import { TURNSTILE_ACCEPTED_TOKEN, TURNSTILE_REJECTED_TOKEN, TURNSTILE_TEST } from "./fixture-env.js";
+import {
+  TURNSTILE_ACCEPTED_TOKEN,
+  TURNSTILE_REJECTED_TOKEN,
+  TURNSTILE_TEST,
+  WAITLIST_TEST_SECRET,
+} from "./fixture-env.js";
 import {
   address,
   copy,
@@ -18,6 +25,7 @@ import {
   ROUTES,
   SITE_NAME,
   stubTurnstile,
+  subscribeAndConfirm,
   subscribeForm,
   tokenOf,
 } from "./helpers.js";
@@ -165,6 +173,17 @@ test.describe("double opt-in", () => {
     });
     expect(unsubscribed.status()).toBe(303);
     expect(unsubscribed.headers()["location"]).toBe("/waitlist/done?r=unsubscribed&l=fr");
+    expect(csvRow(await exportedCsv(request), email)).toBeUndefined();
+  });
+
+  test("an unsubscribe link signed with the 0.1 seed still unsubscribes", async ({ request, baseURL }) => {
+    const email = address("seeded-link");
+    const links = await subscribeAndConfirm(request, baseURL, email);
+    const signedWithSeed = unsubscribeToken(WAITLIST_TEST_SECRET, subscriberId(WAITLIST_TEST_SECRET, normalizeEmail(email) ?? ""));
+    expect(tokenOf(links.unsubscribe)).toBe(signedWithSeed);
+
+    const unsubscribed = await postForm(request, baseURL, ROUTES.unsubscribe, { token: signedWithSeed, locale: "en" });
+    expect(unsubscribed.headers()["location"]).toBe("/waitlist/done?r=unsubscribed&l=en");
     expect(csvRow(await exportedCsv(request), email)).toBeUndefined();
   });
 
