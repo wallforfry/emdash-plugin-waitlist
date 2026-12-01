@@ -1,21 +1,21 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import type { ConfirmationEmail } from "../../src/core/confirmation-email.js";
 import { signExport, subscriberId, unsubscribeToken } from "../../src/core/tokens.js";
-import { resolveOptions } from "../../src/options.js";
-import type { ResolvedOptions } from "../../src/options.js";
+import type { Settings } from "../../src/core/settings.js";
 import { readEnvironment } from "../../src/plugin/environment.js";
 import { exportCsv, handleExportDownload, handleImport } from "../../src/plugin/export-handlers.js";
 import { handleConfirm, handleUnsubscribe } from "../../src/plugin/link-handlers.js";
 import { policyOf } from "../../src/plugin/policy.js";
 import { handleSubscribe, type SubscribeDeps } from "../../src/plugin/subscribe-handler.js";
 import { memoryStore } from "./memory-store.js";
+import { settingsOf } from "./settings-fixture.js";
 
 const SECRET = "s".repeat(32);
 const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-const BILINGUAL = resolveOptions({ siteName: "Acme", locales: ["en", "fr"] });
+const BILINGUAL = settingsOf({ locales: "en,fr" });
 
 const form = (fields: Readonly<Record<string, string>>) =>
   Object.entries(fields).map(([name, value]) => ({ name, value }));
@@ -39,7 +39,8 @@ beforeEach(() => {
 });
 
 const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
-  options: BILINGUAL,
+  settings: BILINGUAL,
+  basePath: "/waitlist",
   environment: readEnvironment({ WAITLIST_SECRET: SECRET }),
   store,
   mailer: { send: async (message) => void recorder.mails.push(message) },
@@ -54,7 +55,7 @@ const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
 
 const withTurnstile = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps =>
   deps({
-    options: resolveOptions({ siteName: "Acme", turnstile: { siteKey: "site-key" } }),
+    settings: settingsOf({ turnstileSiteKey: "site-key" }, true),
     environment: readEnvironment({ WAITLIST_SECRET: SECRET, TURNSTILE_SECRET_KEY: "ts" }),
     ...overrides,
   });
@@ -101,7 +102,7 @@ describe("handleSubscribe", () => {
   });
 
   test("the reply-to option reaches the mail", async () => {
-    await handleSubscribe(deps({ options: resolveOptions({ siteName: "Acme", replyTo: "hi@acme.test" }) }), signUp());
+    await handleSubscribe(deps({ settings: settingsOf({ replyTo: "hi@acme.test" }) }), signUp());
     expect(recorder.mails[0]?.replyTo).toBe("hi@acme.test");
   });
 
@@ -221,7 +222,8 @@ describe("handleSubscribe", () => {
 });
 
 const linkDeps = (overrides: Partial<Parameters<typeof handleConfirm>[0]> = {}) => ({
-  options: BILINGUAL,
+  settings: BILINGUAL,
+  basePath: "/waitlist",
   environment: readEnvironment({ WAITLIST_SECRET: SECRET }),
   store,
   now: T0,
@@ -294,7 +296,7 @@ describe("handleUnsubscribe", () => {
   test("the done page follows the base path", async () =>
     expect(
       await handleUnsubscribe(
-        linkDeps({ options: resolveOptions({ siteName: "Acme", basePath: "/list" }) }),
+        linkDeps({ basePath: "/list" }),
         form({ token: "x" }),
       ),
     ).toEqual({ status: 303, location: "/list/done?r=invalid&l=en" }));
@@ -308,10 +310,10 @@ const confirmedRows = (count: number) =>
     confirmedAt: new Date(T0.getTime() + i * MINUTE + 1).toISOString(),
   }));
 
-const importDeps = (options: ResolvedOptions = resolveOptions({ siteName: "Acme" })) => ({
+const importDeps = (settings: Settings = settingsOf()) => ({
   store,
-  policy: policyOf(options, SECRET),
-  locales: options.locales,
+  policy: policyOf(settings, SECRET),
+  locales: settings.locales,
 });
 
 describe("handleImport", () => {

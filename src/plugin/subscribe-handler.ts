@@ -1,12 +1,12 @@
 import { buildConfirmationEmail, type ConfirmationEmail } from "../core/confirmation-email.js";
 import { feedbackLocation, type FieldError } from "../core/feedback.js";
+import type { Settings } from "../core/settings.js";
 import type { SubscriberStore } from "../core/store.js";
 import { parseSubscribeForm, type FormEntry, type SubscribeRequest } from "../core/subscribe-form.js";
 import { subscribe } from "../core/subscribers.js";
 import { unsubscribeToken } from "../core/tokens.js";
 import { verifyTurnstile } from "../core/turnstile.js";
 import { resolveMessages } from "../messages/index.js";
-import type { ResolvedOptions } from "../options.js";
 import type { Environment } from "./environment.js";
 import { policyOf, TURNSTILE_TIMEOUT_MS } from "./policy.js";
 
@@ -14,7 +14,8 @@ export type Mailer = Readonly<{ send(message: ConfirmationEmail): Promise<void> 
 export type ErrorLog = Readonly<{ error(message: string): void }>;
 
 export type SubscribeDeps = Readonly<{
-  options: ResolvedOptions;
+  settings: Settings;
+  basePath: string;
   environment: Environment;
   store: SubscriberStore;
   mailer: Mailer | undefined;
@@ -37,19 +38,19 @@ const missingPrerequisites = (deps: SubscribeDeps): readonly string[] => [
   ...(deps.environment.ok ? [] : [deps.environment.reason]),
   ...(deps.siteUrl === "" ? ["the site URL is not configured in EmDash"] : []),
   ...(deps.mailer === undefined ? ["no email provider is configured in EmDash"] : []),
-  ...(deps.options.turnstile !== false && deps.environment.ok && deps.environment.turnstileSecret === null
+  ...(deps.settings.turnstile !== false && deps.environment.ok && deps.environment.turnstileSecret === null
     ? ["TURNSTILE_SECRET_KEY is missing while Turnstile is on"]
     : []),
 ];
 
 const readiness = (deps: SubscribeDeps): Readiness => {
-  const { environment, mailer, options } = deps;
+  const { environment, mailer, settings } = deps;
   const missing = missingPrerequisites(deps);
   return environment.ok && mailer !== undefined && missing.length === 0
     ? {
         ok: true,
         secret: environment.secret,
-        turnstileSecret: options.turnstile === false ? null : environment.turnstileSecret,
+        turnstileSecret: settings.turnstile === false ? null : environment.turnstileSecret,
         mailer,
       }
     : { ok: false, missing };
@@ -77,8 +78,8 @@ const failure = (phase: string, error: unknown): string =>
  * the pending document it wrote, so that a retry inside the cooldown mails again.
  */
 const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeRequest): Promise<readonly string[]> => {
-  const { options, store } = deps;
-  const stored = await subscribe(store, policyOf(options, ready.secret), { now: deps.now }, request).catch(
+  const { settings, store } = deps;
+  const stored = await subscribe(store, policyOf(settings, ready.secret), { now: deps.now }, request).catch(
     (error: unknown) => failure("storing the subscriber", error),
   );
   if (typeof stored === "string") return [stored];
@@ -86,14 +87,14 @@ const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeReq
   const mail = buildConfirmationEmail({
     to: request.email,
     siteUrl: deps.siteUrl,
-    basePath: options.basePath,
+    basePath: deps.basePath,
     locale: request.locale,
     confirmToken: stored.confirmToken,
     unsubscribeToken: unsubscribeToken(ready.secret, stored.id),
-    messages: resolveMessages(request.locale, options.messages),
-    siteName: options.siteName,
-    days: options.pendingTtlDays,
-    ...(options.replyTo === undefined ? {} : { replyTo: options.replyTo }),
+    messages: resolveMessages(request.locale, settings.messages),
+    siteName: settings.siteName,
+    days: settings.pendingTtlDays,
+    ...(settings.replyTo === undefined ? {} : { replyTo: settings.replyTo }),
   });
   const unsent = await ready.mailer.send(mail).then(
     () => null,
@@ -109,11 +110,11 @@ const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeReq
 
 /** Answers the sign-up form with the location of its 303 redirect. */
 export const handleSubscribe = async (deps: SubscribeDeps, entries: readonly FormEntry[]): Promise<string> => {
-  const { options } = deps;
+  const { settings } = deps;
   const parsed = parseSubscribeForm(entries, {
-    locales: options.locales,
-    defaultLocale: options.defaultLocale,
-    turnstile: options.turnstile !== false,
+    locales: settings.locales,
+    defaultLocale: settings.defaultLocale,
+    turnstile: settings.turnstile !== false,
   });
   if (!parsed.ok && parsed.field === "bot") return feedbackLocation("/", { ok: true });
 

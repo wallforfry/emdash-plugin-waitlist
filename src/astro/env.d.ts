@@ -1,3 +1,3 @@
 declare module "virtual:emdash-plugin-waitlist/config" {
-  export const options: import("../options.js").ResolvedOptions;
+  export const options: import("../options.js").BuildOptions;
 }

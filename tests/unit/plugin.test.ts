@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import pkg from "../../package.json" with { type: "json" };
 import { createPlugin } from "../../src/plugin/index.js";
 
-const plugin = createPlugin({ siteName: "Acme", locales: ["fr", "en"] });
+const plugin = createPlugin({ basePath: "/waitlist" });
 const route = (name: string) => {
   const found = plugin.routes[name];
   if (found === undefined) throw new Error(`no route ${name}`);
@@ -17,8 +17,8 @@ describe("createPlugin", () => {
     expect(Object.keys(plugin.storage)).toEqual(["subscribers", "meta"]);
   });
 
-  test("labels the admin page in the default locale", () =>
-    expect(plugin.admin.pages).toEqual([{ path: "/", label: "Liste d'attente", icon: "envelope" }]));
+  test("labels the admin page with a static name, since no setting is read yet", () =>
+    expect(plugin.admin.pages).toEqual([{ path: "/", label: "Waiting list", icon: "envelope" }]));
 
   test("registers the purge on install and activate, and the cron handler", () =>
     expect(Object.keys(plugin.hooks).sort()).toEqual(["cron", "plugin:activate", "plugin:install"]));
@@ -38,5 +38,6 @@ describe("createPlugin", () => {
   test("every route declares its methods, so no GET reaches a state-changing handler", () =>
     Object.values(plugin.routes).forEach((definition) => expect(definition.methods).toBeDefined()));
 
-  test("invalid options fail at creation", () => expect(() => createPlugin({})).toThrow(/siteName/));
+  test("invalid options fail at creation", () =>
+    expect(() => createPlugin({ siteName: "Acme" })).toThrow(/siteName moved to the EmDash admin/));
 });

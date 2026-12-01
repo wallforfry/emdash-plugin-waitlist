@@ -2,10 +2,9 @@ import { MAX_EMAIL_LENGTH } from "../core/email-address.js";
 import { readFeedback, type FieldError } from "../core/feedback.js";
 import { ROUTE_PREFIX } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
+import type { Locale, Settings } from "../core/settings.js";
 import { safeReturnPath, SUBSCRIBE_FIELDS } from "../core/subscribe-form.js";
 import { formatMessage, resolveMessages } from "../messages/index.js";
-import type { ResolvedOptions } from "../options.js";
-import type { Locale } from "./page-models.js";
 
 export const TURNSTILE_SCRIPT_URL = "https://challenges.cloudflare.com/turnstile/v0/api.js";
 
@@ -44,11 +43,11 @@ export type FormModel = Readonly<{
   }> | null;
 }>;
 
-export type FormInput = Readonly<{ options: ResolvedOptions; url: URL; locale?: string; returnTo?: string }>;
+export type FormInput = Readonly<{ settings: Settings; url: URL; locale?: string; returnTo?: string }>;
 
-export const formModel = ({ options, url, locale, returnTo }: FormInput): FormModel => {
-  const lang = servedLocale(locale, options);
-  const messages = resolveMessages(lang, options.messages);
+export const formModel = ({ settings, url, locale, returnTo }: FormInput): FormModel => {
+  const lang = servedLocale(locale, settings);
+  const messages = resolveMessages(lang, settings.messages);
   const outcome = readFeedback(url.searchParams);
   return {
     lang,
@@ -59,7 +58,7 @@ export const formModel = ({ options, url, locale, returnTo }: FormInput): FormMo
     labels: {
       email: messages["form.emailLabel"],
       placeholder: messages["form.emailPlaceholder"],
-      consent: formatMessage(messages["form.consent"], { siteName: options.siteName }),
+      consent: formatMessage(messages["form.consent"], { siteName: settings.siteName }),
       submit: messages["form.submit"],
     },
     feedback:
@@ -69,10 +68,10 @@ export const formModel = ({ options, url, locale, returnTo }: FormInput): FormMo
           ? { ok: true, text: messages["form.success"] }
           : { ok: false, field: outcome.field, text: messages[`form.error.${outcome.field}`] },
     turnstile:
-      options.turnstile === false
+      settings.turnstile === false
         ? null
         : {
-            siteKey: options.turnstile.siteKey,
+            siteKey: settings.turnstile.siteKey,
             language: lang,
             scriptUrl: TURNSTILE_SCRIPT_URL,
             fallbackMs: TURNSTILE_FALLBACK_MS,

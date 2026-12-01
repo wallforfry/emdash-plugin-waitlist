@@ -10,9 +10,9 @@ import { ROUTE_PREFIX } from "../core/links.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { turnstileVerifyUrl } from "../core/turnstile.js";
 import { resolveMessages } from "../messages/index.js";
-import type { ResolvedOptions } from "../options.js";
+import type { BuildOptions } from "../options.js";
 import { handleAdmin } from "./admin.js";
-import { currentEnvironment, storeOf } from "./context.js";
+import { currentEnvironment, provisionalSettings, storeOf } from "./context.js";
 import type { Environment } from "./environment.js";
 import { exportCsv, handleExportDownload, handleImport } from "./export-handlers.js";
 import { ensurePurgeScheduled } from "./hooks.js";
@@ -49,8 +49,9 @@ const configuredSecret = (environment: Environment): string => {
 const absoluteUrl = (ctx: RouteContext, path: string): string =>
   ctx.site.url === "" ? new URL(path, ctx.request.url).href : ctx.url(path);
 
-const linkDeps = (options: ResolvedOptions, ctx: RouteContext) => ({
-  options,
+const linkDeps = (options: BuildOptions, ctx: RouteContext) => ({
+  settings: provisionalSettings(ctx),
+  basePath: options.basePath,
   environment: currentEnvironment(),
   store: storeOf(ctx),
   now: new Date(),
@@ -58,18 +59,20 @@ const linkDeps = (options: ResolvedOptions, ctx: RouteContext) => ({
 });
 
 /** Public routes answer a plain HTML form, hence redirects; the cache header is the host's: `private, no-store`. */
-const publicRoutes = (options: ResolvedOptions): Record<string, PluginRoute> => ({
+const publicRoutes = (options: BuildOptions): Record<string, PluginRoute> => ({
   subscribe: definePluginRoute({
     public: true,
     methods: ["POST"],
     request: { body: "form-data" },
     response: "raw",
     handler: async (ctx) => {
-      await ensurePurgeScheduled(ctx, options);
+      const settings = provisionalSettings(ctx);
+      await ensurePurgeScheduled(ctx, settings.purgeSchedule);
       return seeOther(
         await handleSubscribe(
           {
-            options,
+            settings,
+            basePath: options.basePath,
             environment: currentEnvironment(),
             store: storeOf(ctx),
             mailer: ctx.email,
@@ -117,7 +120,7 @@ const publicRoutes = (options: ResolvedOptions): Record<string, PluginRoute> => 
   }),
 });
 
-const privateRoutes = (options: ResolvedOptions): Record<string, PluginRoute> => ({
+const privateRoutes = (options: BuildOptions): Record<string, PluginRoute> => ({
   export: definePluginRoute({
     methods: ["GET"],
     request: { body: "none" },
@@ -136,8 +139,9 @@ const privateRoutes = (options: ResolvedOptions): Record<string, PluginRoute> =>
     methods: ["POST"],
     request: { body: "json" },
     handler: async (ctx) => {
-      const policy = policyOf(options, configuredSecret(currentEnvironment()));
-      const outcome = await handleImport({ store: storeOf(ctx), policy, locales: options.locales }, ctx.input);
+      const settings = provisionalSettings(ctx);
+      const policy = policyOf(settings, configuredSecret(currentEnvironment()));
+      const outcome = await handleImport({ store: storeOf(ctx), policy, locales: settings.locales }, ctx.input);
       if (!outcome.ok) throw new PluginRouteError("VALIDATION_ERROR", "Invalid import body", 400, { issues: outcome.issues });
       return { imported: outcome.imported, skipped: outcome.skipped };
     },
@@ -146,13 +150,14 @@ const privateRoutes = (options: ResolvedOptions): Record<string, PluginRoute> =>
     methods: ["POST"],
     request: { body: "json" },
     handler: async (ctx) => {
-      await ensurePurgeScheduled(ctx, options);
+      const settings = provisionalSettings(ctx);
+      await ensurePurgeScheduled(ctx, settings.purgeSchedule);
       return handleAdmin(
         {
           store: storeOf(ctx),
-          policy: policyOf(options, configuredSecret(currentEnvironment())),
-          pendingTtlDays: options.pendingTtlDays,
-          messages: resolveMessages(options.defaultLocale, options.messages),
+          policy: policyOf(settings, configuredSecret(currentEnvironment())),
+          pendingTtlDays: settings.pendingTtlDays,
+          messages: resolveMessages(settings.defaultLocale, settings.messages),
           now: new Date(),
           downloadEndpoint: absoluteUrl(ctx, `${ROUTE_PREFIX}/export-download`),
         },
@@ -162,7 +167,7 @@ const privateRoutes = (options: ResolvedOptions): Record<string, PluginRoute> =>
   }),
 });
 
-export const createRoutes = (options: ResolvedOptions): Record<string, PluginRoute> => ({
+export const createRoutes = (options: BuildOptions): Record<string, PluginRoute> => ({
   ...publicRoutes(options),
   ...privateRoutes(options),
 });

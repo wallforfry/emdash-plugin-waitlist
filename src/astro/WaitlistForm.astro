@@ -1,12 +1,12 @@
 ---
-import { options } from "virtual:emdash-plugin-waitlist/config";
 import { FORM_ANCHOR, formModel } from "./form-model.js";
+import { provisionalPageSettings } from "./settings.js";
 
 type Props = { locale?: string; returnTo?: string; class?: string };
 
 const { locale, returnTo, class: className } = Astro.props;
 const model = formModel({
-  options,
+  settings: provisionalPageSettings(Astro.url),
   url: Astro.url,
   ...(locale === undefined ? {} : { locale }),
   ...(returnTo === undefined ? {} : { returnTo }),

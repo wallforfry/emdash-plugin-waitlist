@@ -29,17 +29,17 @@ const EMDASH = [{ name: "emdash" }, { name: "emdash-plugin-waitlist" }];
 describe("waitlist integration", () => {
   test("is an Astro integration", () => expectTypeOf(waitlist).returns.toMatchTypeOf<AstroIntegration>());
 
-  test("describes the native plugin with the resolved options", () =>
-    expect(waitlist({ siteName: "Acme" }).plugin).toEqual({
+  test("describes the native plugin with the build options", () =>
+    expect(waitlist({}).plugin).toEqual({
       id: "waitlist",
       version: VERSION,
       format: "native",
       entrypoint: "emdash-plugin-waitlist/plugin",
-      options: resolveOptions({ siteName: "Acme" }),
+      options: { basePath: "/waitlist" },
     }));
 
   test("injects the three pages under the default base path, rendered on demand", () =>
-    expect(runSetup(registered({ siteName: "Acme" }), EMDASH).routes).toEqual([
+    expect(runSetup(registered({}), EMDASH).routes).toEqual([
       { pattern: "/waitlist/confirm", entrypoint: "emdash-plugin-waitlist/pages/confirm.astro", prerender: false },
       { pattern: "/waitlist/unsubscribe", entrypoint: "emdash-plugin-waitlist/pages/unsubscribe.astro", prerender: false },
       { pattern: "/waitlist/done", entrypoint: "emdash-plugin-waitlist/pages/done.astro", prerender: false },
@@ -47,37 +47,37 @@ describe("waitlist integration", () => {
 
   test("follows the configured base path", () =>
     expect(
-      runSetup(registered({ siteName: "Acme", basePath: "/en/list" }), EMDASH).routes.map((route) => route.pattern),
+      runSetup(registered({ basePath: "/en/list" }), EMDASH).routes.map((route) => route.pattern),
     ).toEqual(["/en/list/confirm", "/en/list/unsubscribe", "/en/list/done"]));
 
   test("serves the options module and compiles the package's components", () => {
-    const [config] = runSetup(registered({ siteName: "Acme" }), EMDASH).configs;
+    const [config] = runSetup(registered({}), EMDASH).configs;
     expect(config).toMatchObject({
       vite: { ssr: { noExternal: ["emdash-plugin-waitlist"] }, plugins: [{ name: "emdash-plugin-waitlist:config" }] },
     });
   });
 
   test("throws when the plugin descriptor was never handed to EmDash", () =>
-    expect(() => runSetup(waitlist({ siteName: "Acme" }), EMDASH)).toThrow(
+    expect(() => runSetup(waitlist({}), EMDASH)).toThrow(
       "emdash-plugin-waitlist: add `list.plugin` to emdash({ plugins })",
     ));
 
   test("throws when EmDash is not among the integrations", () =>
-    expect(() => runSetup(registered({ siteName: "Acme" }), [{ name: "emdash-plugin-waitlist" }])).toThrow(
+    expect(() => runSetup(registered({}), [{ name: "emdash-plugin-waitlist" }])).toThrow(
       "emdash-plugin-waitlist: add `list.plugin` to emdash({ plugins })",
     ));
 
   test("accepts the waitlist integration listed before EmDash", () =>
     expect(
-      runSetup(registered({ siteName: "Acme" }), [...EMDASH].reverse()).routes.map((route) => route.pattern),
+      runSetup(registered({}), [...EMDASH].reverse()).routes.map((route) => route.pattern),
     ).toEqual(["/waitlist/confirm", "/waitlist/unsubscribe", "/waitlist/done"]));
 
   test("throws on invalid options when called", () =>
-    expect(() => waitlist({ siteName: "" })).toThrow("Invalid waitlist options"));
+    expect(() => waitlist({ basePath: "x" })).toThrow("Invalid waitlist options"));
 });
 
 describe("virtual config module", () => {
-  const plugin = virtualConfigPlugin(resolveOptions({ siteName: "Acme", locales: ["fr"] }));
+  const plugin = virtualConfigPlugin(resolveOptions({ basePath: "/list", stylesheet: "/waitlist.css" }));
 
   test("resolves only its own id", () => {
     expect(plugin.resolveId(VIRTUAL_CONFIG_ID)).toBe(`\0${VIRTUAL_CONFIG_ID}`);
@@ -85,9 +85,9 @@ describe("virtual config module", () => {
     expect(plugin.load("virtual:other")).toBeUndefined();
   });
 
-  test("exports the resolved options", async () => {
+  test("exports the build options", async () => {
     const source = plugin.load(`\0${VIRTUAL_CONFIG_ID}`) ?? "";
     const module: unknown = await import(`data:text/javascript,${encodeURIComponent(source)}`);
-    expect(module).toMatchObject({ options: resolveOptions({ siteName: "Acme", locales: ["fr"] }) });
+    expect(module).toMatchObject({ options: { basePath: "/list", stylesheet: "/waitlist.css" } });
   });
 });

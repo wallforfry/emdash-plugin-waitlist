@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { resolveOptions } from "../../src/options.js";
 import { createPurgeScheduler, PURGE_TASK, type SchedulingContext } from "../../src/plugin/hooks.js";
 
 type Task = Readonly<{ name: string; schedule: string }>;
 type Line = Readonly<{ level: string; message: string }>;
 
-const OPTIONS = resolveOptions({ siteName: "Acme", purgeSchedule: "0 4 * * *" });
+const SCHEDULE = "0 4 * * *";
 
 let tasks: Map<string, Task>;
 let scheduled: Task[];
@@ -37,43 +36,43 @@ const context = (cron = fakeCron()): SchedulingContext => ({ cron, log });
 
 describe("ensurePurgeScheduled", () => {
   test("schedules the purge when it is absent", async () => {
-    await ensurePurgeScheduled(context(), OPTIONS);
+    await ensurePurgeScheduled(context(), SCHEDULE);
     expect(scheduled).toEqual([{ name: PURGE_TASK, schedule: "0 4 * * *" }]);
   });
 
   test("leaves a purge already on the configured schedule alone", async () => {
     tasks.set(PURGE_TASK, { name: PURGE_TASK, schedule: "0 4 * * *" });
-    await ensurePurgeScheduled(context(), OPTIONS);
+    await ensurePurgeScheduled(context(), SCHEDULE);
     expect(scheduled).toEqual([]);
   });
 
   test("reschedules a purge whose schedule changed", async () => {
     tasks.set(PURGE_TASK, { name: PURGE_TASK, schedule: "17 3 * * *" });
-    await ensurePurgeScheduled(context(), OPTIONS);
+    await ensurePurgeScheduled(context(), SCHEDULE);
     expect(scheduled).toEqual([{ name: PURGE_TASK, schedule: "0 4 * * *" }]);
   });
 
   test("ignores the other tasks of the plugin", async () => {
     tasks.set("other", { name: "other", schedule: "0 4 * * *" });
-    await ensurePurgeScheduled(context(), OPTIONS);
+    await ensurePurgeScheduled(context(), SCHEDULE);
     expect(scheduled).toEqual([{ name: PURGE_TASK, schedule: "0 4 * * *" }]);
   });
 
   test("warns when cron is unavailable", async () => {
-    await ensurePurgeScheduled({ log }, OPTIONS);
+    await ensurePurgeScheduled({ log }, SCHEDULE);
     expect(lines).toEqual([{ level: "warn", message: expect.stringContaining("cron is unavailable") }]);
   });
 
   test("warns once per process when cron stays unavailable", async () => {
-    await ensurePurgeScheduled({ log }, OPTIONS);
-    await ensurePurgeScheduled({ log }, OPTIONS);
+    await ensurePurgeScheduled({ log }, SCHEDULE);
+    await ensurePurgeScheduled({ log }, SCHEDULE);
     expect(lines).toEqual([{ level: "warn", message: expect.stringContaining("cron is unavailable") }]);
   });
 
   test("logs every failure, not only the first", async () => {
     const failing = context(fakeCron({ list: async () => Promise.reject(new Error("no table")) }));
-    await ensurePurgeScheduled(failing, OPTIONS);
-    await ensurePurgeScheduled(failing, OPTIONS);
+    await ensurePurgeScheduled(failing, SCHEDULE);
+    await ensurePurgeScheduled(failing, SCHEDULE);
     expect(lines.map((line) => line.level)).toEqual(["error", "error"]);
   });
 
@@ -81,7 +80,7 @@ describe("ensurePurgeScheduled", () => {
     ["listing", { list: async () => Promise.reject(new Error("no table")) }],
     ["scheduling", { schedule: async () => Promise.reject(new Error("no table")) }],
   ])("a failure while %s is logged, never thrown", async (_phase, overrides) => {
-    await expect(ensurePurgeScheduled(context(fakeCron(overrides)), OPTIONS)).resolves.toBeUndefined();
+    await expect(ensurePurgeScheduled(context(fakeCron(overrides)), SCHEDULE)).resolves.toBeUndefined();
     expect(lines).toEqual([{ level: "error", message: expect.stringContaining("purge") }]);
   });
 });

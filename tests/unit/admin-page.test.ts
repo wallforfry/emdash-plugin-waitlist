@@ -3,11 +3,11 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { subscribe } from "../../src/core/subscribers.js";
 import { subscriberId, verifyExport } from "../../src/core/tokens.js";
 import { formatMessage, resolveMessages } from "../../src/messages/index.js";
-import { resolveOptions } from "../../src/options.js";
 import { handleAdmin, type AdminDeps } from "../../src/plugin/admin.js";
 import { readInteraction } from "../../src/plugin/admin-page.js";
 import { policyOf } from "../../src/plugin/policy.js";
 import { memoryStore } from "./memory-store.js";
+import { settingsOf } from "./settings-fixture.js";
 
 class InvalidCursorError extends Error {
   constructor(cursor: string) {
@@ -21,8 +21,8 @@ const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 const ENDPOINT = "https://example.test/_emdash/api/plugins/waitlist/export-download";
-const OPTIONS = resolveOptions({ siteName: "Acme" });
-const POLICY = policyOf(OPTIONS, SECRET);
+const SETTINGS = settingsOf();
+const POLICY = policyOf(SETTINGS, SECRET);
 const MESSAGES = resolveMessages("en", undefined);
 
 let store: ReturnType<typeof memoryStore>;
@@ -33,7 +33,7 @@ beforeEach(() => {
 const deps = (now = T0): AdminDeps => ({
   store,
   policy: POLICY,
-  pendingTtlDays: OPTIONS.pendingTtlDays,
+  pendingTtlDays: SETTINGS.pendingTtlDays,
   messages: MESSAGES,
   now,
   downloadEndpoint: ENDPOINT,

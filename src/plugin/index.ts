@@ -1,6 +1,5 @@
 import { definePlugin } from "emdash";
 import { PLUGIN_ID } from "../core/links.js";
-import { resolveMessages } from "../messages/index.js";
 import { resolveOptions } from "../options.js";
 import { VERSION } from "../version.js";
 import { createHooks } from "./hooks.js";
@@ -15,10 +14,10 @@ export const createPlugin = (input: unknown) => {
     version: VERSION,
     capabilities: ["email:send"],
     storage: STORAGE,
-    hooks: createHooks(options),
+    hooks: createHooks(),
     routes: createRoutes(options),
     admin: {
-      pages: [{ path: "/", label: resolveMessages(options.defaultLocale, options.messages)["admin.title"], icon: "envelope" }],
+      pages: [{ path: "/", label: "Waiting list", icon: "envelope" }],
     },
   });
 };

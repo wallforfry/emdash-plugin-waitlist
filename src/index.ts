@@ -1,10 +1,11 @@
 import type { PluginDescriptor } from "emdash";
 import { virtualConfigPlugin } from "./astro/virtual-config.js";
 import { PLUGIN_ID } from "./core/links.js";
-import { resolveOptions, type ResolvedOptions, type WaitlistOptions } from "./options.js";
+import { resolveOptions, type BuildOptions, type WaitlistOptions } from "./options.js";
 import { VERSION } from "./version.js";
 
-export type { ResolvedOptions, WaitlistOptions } from "./options.js";
+export type { Settings } from "./core/settings.js";
+export type { BuildOptions, WaitlistOptions } from "./options.js";
 
 const PACKAGE = "emdash-plugin-waitlist";
 /** `name` of the integration `emdash()` returns. */
@@ -23,13 +24,13 @@ type SetupInput = Readonly<{
 export type WaitlistIntegration = Readonly<{
   name: string;
   hooks: Readonly<{ "astro:config:setup": (input: SetupInput) => void }>;
-  readonly plugin: PluginDescriptor<ResolvedOptions>;
+  readonly plugin: PluginDescriptor<BuildOptions>;
 }>;
 
 /** Astro integration injecting the confirm, unsubscribe and done pages; hand its `plugin` to `emdash({ plugins })`. */
-export default function waitlist(input: WaitlistOptions): WaitlistIntegration {
+export default function waitlist(input: WaitlistOptions = {}): WaitlistIntegration {
   const options = resolveOptions(input);
-  const descriptor: PluginDescriptor<ResolvedOptions> = {
+  const descriptor: PluginDescriptor<BuildOptions> = {
     id: PLUGIN_ID,
     version: VERSION,
     format: "native",

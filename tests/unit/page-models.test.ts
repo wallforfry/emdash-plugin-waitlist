@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { formModel, TURNSTILE_SCRIPT_URL } from "../../src/astro/form-model.js";
 import { donePageModel, linkPageModel, PAGE_HEADERS } from "../../src/astro/page-models.js";
-import { resolveOptions } from "../../src/options.js";
+import { settingsOf } from "./settings-fixture.js";
 
-const options = resolveOptions({ siteName: "Acme", locales: ["en", "fr"] });
+const settings = settingsOf({ locales: "en,fr" });
+const build = { basePath: "/waitlist" };
 const query = (search: string) => new URLSearchParams(search);
 
 describe("page headers", () => {
@@ -13,7 +14,7 @@ describe("page headers", () => {
 
 describe("linkPageModel", () => {
   test("posts the token and locale to the plugin route", () =>
-    expect(linkPageModel("confirm", query("t=abc.def&l=fr"), options)).toEqual({
+    expect(linkPageModel("confirm", query("t=abc.def&l=fr"), settings, build)).toEqual({
       lang: "fr",
       title: "Confirmez votre inscription - Acme",
       heading: "Confirmez votre inscription",
@@ -28,39 +29,40 @@ describe("linkPageModel", () => {
     }));
 
   test("unsubscribe targets its own route and copy", () => {
-    const model = linkPageModel("unsubscribe", query("t=x&l=en"), options);
+    const model = linkPageModel("unsubscribe", query("t=x&l=en"), settings, build);
     expect(model.action).toBe("/_emdash/api/plugins/waitlist/unsubscribe");
     expect(model.heading).toBe("Unsubscribe");
     expect(model.button).toBe("Unsubscribe");
   });
 
   test("an unknown or missing locale falls back to the default one", () => {
-    expect(linkPageModel("confirm", query("t=x&l=de"), options).lang).toBe("en");
-    expect(linkPageModel("confirm", query("t=x"), options).fields).toEqual([
+    expect(linkPageModel("confirm", query("t=x&l=de"), settings, build).lang).toBe("en");
+    expect(linkPageModel("confirm", query("t=x"), settings, build).fields).toEqual([
       { name: "token", value: "x" },
       { name: "locale", value: "en" },
     ]);
   });
 
   test("a missing token posts an empty one, which the plugin answers as invalid", () =>
-    expect(linkPageModel("confirm", query(""), options).fields[0]).toEqual({ name: "token", value: "" }));
+    expect(linkPageModel("confirm", query(""), settings, build).fields[0]).toEqual({ name: "token", value: "" }));
 
   test("site overrides replace the bundled copy", () =>
     expect(
       linkPageModel(
         "confirm",
         query("l=en"),
-        resolveOptions({ siteName: "Acme", messages: { en: { "confirm.title": "Last step" } } }),
+        settingsOf({ "messages.en": { "confirm.title": "Last step" } }),
+        build,
       ).heading,
     ).toBe("Last step"));
 });
 
 describe("site stylesheet", () => {
-  const styled = resolveOptions({ siteName: "Acme", stylesheet: "/waitlist.css" });
+  const styled = { basePath: "/waitlist", stylesheet: "/waitlist.css" };
   test("every injected page links it", () => {
-    expect(linkPageModel("confirm", query(""), styled).stylesheet).toBe("/waitlist.css");
-    expect(linkPageModel("unsubscribe", query(""), styled).stylesheet).toBe("/waitlist.css");
-    expect(donePageModel(query(""), styled).stylesheet).toBe("/waitlist.css");
+    expect(linkPageModel("confirm", query(""), settings, styled).stylesheet).toBe("/waitlist.css");
+    expect(linkPageModel("unsubscribe", query(""), settings, styled).stylesheet).toBe("/waitlist.css");
+    expect(donePageModel(query(""), settings, styled).stylesheet).toBe("/waitlist.css");
   });
 });
 
@@ -71,7 +73,7 @@ describe("donePageModel", () => {
     ["expired", "This link has expired. Please sign up again to get a new one."],
     ["invalid", "This link is not valid. Please use the link from the latest email you received."],
   ])("%s has its own message", (result, message) =>
-    expect(donePageModel(query(`r=${result}&l=en`), options)).toEqual({
+    expect(donePageModel(query(`r=${result}&l=en`), settings, build)).toEqual({
       lang: "en",
       title: "Acme",
       message,
@@ -80,19 +82,19 @@ describe("donePageModel", () => {
     }));
 
   test.each(["", "r=", "r=deleted", "r=constructor", "r=toString"])("%s reads as invalid", (search) =>
-    expect(donePageModel(query(search), options).message).toBe(
+    expect(donePageModel(query(search), settings, build).message).toBe(
       "This link is not valid. Please use the link from the latest email you received.",
     ));
 
   test("speaks the requested locale", () => {
-    const model = donePageModel(query("r=confirmed&l=fr"), options);
+    const model = donePageModel(query("r=confirmed&l=fr"), settings, build);
     expect(model.lang).toBe("fr");
     expect(model.message).toContain("Acme");
     expect(model.back.label).not.toBe("Back to the site");
   });
 
   test("a locale outside the configured ones falls back to the default", () =>
-    expect(donePageModel(query("r=confirmed&l=fr"), resolveOptions({ siteName: "Acme", locales: ["en"] })).lang).toBe(
+    expect(donePageModel(query("r=confirmed&l=fr"), settingsOf({ locales: "en" }), build).lang).toBe(
       "en",
     ));
 });
@@ -101,7 +103,7 @@ describe("formModel", () => {
   const url = new URL("https://acme.test/fr/pricing?waitlist=error&field=email");
 
   test("posts to the subscribe route with the parser's field names", () => {
-    const model = formModel({ options, url: new URL("https://acme.test/") });
+    const model = formModel({ settings, url: new URL("https://acme.test/") });
     expect(model.action).toBe("/_emdash/api/plugins/waitlist/subscribe");
     expect(model.fields).toEqual({
       email: "email",
@@ -117,44 +119,44 @@ describe("formModel", () => {
   });
 
   test("returns to the current path at the form's anchor by default", () =>
-    expect(formModel({ options, url }).returnTo).toBe("/fr/pricing#waitlist"));
+    expect(formModel({ settings, url }).returnTo).toBe("/fr/pricing#waitlist"));
 
   test("keeps a same-origin returnTo and drops any other", () => {
-    expect(formModel({ options, url, returnTo: "/thanks?a=1" }).returnTo).toBe("/thanks?a=1");
-    expect(formModel({ options, url, returnTo: "https://evil.test/" }).returnTo).toBe("/");
+    expect(formModel({ settings, url, returnTo: "/thanks?a=1" }).returnTo).toBe("/thanks?a=1");
+    expect(formModel({ settings, url, returnTo: "https://evil.test/" }).returnTo).toBe("/");
   });
 
   test("uses the locale prop when configured, else the default", () => {
-    expect(formModel({ options, url, locale: "fr" }).lang).toBe("fr");
-    expect(formModel({ options, url, locale: "de" }).lang).toBe("en");
-    expect(formModel({ options, url }).lang).toBe("en");
+    expect(formModel({ settings, url, locale: "fr" }).lang).toBe("fr");
+    expect(formModel({ settings, url, locale: "de" }).lang).toBe("en");
+    expect(formModel({ settings, url }).lang).toBe("en");
   });
 
   test("the consent text names the site", () =>
-    expect(formModel({ options, url }).labels.consent).toContain("Acme"));
+    expect(formModel({ settings, url }).labels.consent).toContain("Acme"));
 
   test("shows the error of the rejected field", () =>
-    expect(formModel({ options, url }).feedback).toEqual({
+    expect(formModel({ settings, url }).feedback).toEqual({
       ok: false,
       field: "email",
       text: "This email address does not look valid.",
     }));
 
   test("shows the success message", () =>
-    expect(formModel({ options, url: new URL("https://acme.test/?waitlist=ok") }).feedback).toEqual({
+    expect(formModel({ settings, url: new URL("https://acme.test/?waitlist=ok") }).feedback).toEqual({
       ok: true,
       text: "Almost done. Check your inbox and click the link to confirm your address.",
     }));
 
   test("ignores feedback it does not know", () => {
-    expect(formModel({ options, url: new URL("https://acme.test/?waitlist=error&field=bot") }).feedback).toBeNull();
-    expect(formModel({ options, url: new URL("https://acme.test/?waitlist=maybe") }).feedback).toBeNull();
+    expect(formModel({ settings, url: new URL("https://acme.test/?waitlist=error&field=bot") }).feedback).toBeNull();
+    expect(formModel({ settings, url: new URL("https://acme.test/?waitlist=maybe") }).feedback).toBeNull();
   });
 
   test("carries the Turnstile widget settings only when enabled", () =>
     expect(
       formModel({
-        options: resolveOptions({ siteName: "Acme", locales: ["en", "fr"], turnstile: { siteKey: "0x4AAA" } }),
+        settings: settingsOf({ locales: "en,fr", turnstileSiteKey: "0x4AAA" }, true),
         url,
         locale: "fr",
       }).turnstile,

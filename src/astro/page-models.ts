@@ -7,9 +7,10 @@ import {
   type LinkResult,
 } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
+import type { Locale, Settings } from "../core/settings.js";
 import { formatMessage, resolveMessages } from "../messages/index.js";
 import type { Messages } from "../messages/index.js";
-import type { ResolvedOptions } from "../options.js";
+import type { BuildOptions } from "../options.js";
 
 /**
  * The confirm and unsubscribe pages carry a token in their URL. `no-referrer` would also make the browser send
@@ -17,12 +18,10 @@ import type { ResolvedOptions } from "../options.js";
  */
 export const PAGE_HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "same-origin" } as const;
 
-export type Locale = ResolvedOptions["locales"][number];
-
-const localized = (requested: string | null, options: ResolvedOptions) => {
-  const lang = servedLocale(requested, options);
-  const messages = resolveMessages(lang, options.messages);
-  const format = (key: keyof Messages) => formatMessage(messages[key], { siteName: options.siteName });
+const localized = (requested: string | null, settings: Settings) => {
+  const lang = servedLocale(requested, settings);
+  const messages = resolveMessages(lang, settings.messages);
+  const format = (key: keyof Messages) => formatMessage(messages[key], { siteName: settings.siteName });
   return { lang, format };
 };
 
@@ -38,12 +37,17 @@ export type LinkPageModel = Readonly<{
 }>;
 
 /** A GET page that changes nothing: one button posting the token back to the plugin. */
-export const linkPageModel = (page: LinkPage, params: URLSearchParams, options: ResolvedOptions): LinkPageModel => {
-  const { lang, format } = localized(params.get(PAGE_PARAMS.locale), options);
+export const linkPageModel = (
+  page: LinkPage,
+  params: URLSearchParams,
+  settings: Settings,
+  options: BuildOptions,
+): LinkPageModel => {
+  const { lang, format } = localized(params.get(PAGE_PARAMS.locale), settings);
   const heading = format(`${page}.title`);
   return {
     lang,
-    title: `${heading} - ${options.siteName}`,
+    title: `${heading} - ${settings.siteName}`,
     heading,
     lead: format(`${page}.lead`),
     button: format(`${page}.button`),
@@ -67,11 +71,11 @@ export type DonePageModel = Readonly<{
 const linkResult = (raw: string | null): LinkResult =>
   LINK_RESULTS.find((result) => result === raw) ?? "invalid";
 
-export const donePageModel = (params: URLSearchParams, options: ResolvedOptions): DonePageModel => {
-  const { lang, format } = localized(params.get(PAGE_PARAMS.locale), options);
+export const donePageModel = (params: URLSearchParams, settings: Settings, options: BuildOptions): DonePageModel => {
+  const { lang, format } = localized(params.get(PAGE_PARAMS.locale), settings);
   return {
     lang,
-    title: options.siteName,
+    title: settings.siteName,
     message: format(`done.${linkResult(params.get(PAGE_PARAMS.result))}`),
     back: { label: format("done.back"), href: "/" },
     stylesheet: options.stylesheet ?? null,
