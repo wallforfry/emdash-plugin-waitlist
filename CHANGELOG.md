@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 - unreleased
+
+### Breaking changes
+
+- `WAITLIST_SECRET` is no longer read. The signing secret is the one stored in the plugin's storage, generated on
+  first use. A 0.1 site must upgrade to 0.2.x first, which stores its 0.1 secret, before upgrading to 0.3: see
+  [docs/migrating.md](docs/migrating.md#01-to-02).
+- With subscribers and no stored secret, the reason given names the backup to restore instead of the variable.
+
 ## 0.2.0 (2026-12-01)
 
 The waiting list is configured from the EmDash admin, under Plugins > Waiting list. Upgrade with the steps of

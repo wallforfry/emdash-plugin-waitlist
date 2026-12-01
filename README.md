@@ -18,7 +18,7 @@ joins the list only when the visitor opens the link and confirms.
 - Unconfirmed sign-ups are deleted after a delay you choose.
 - The form answers the same way whether or not an address is already on the list.
 
-Upgrading from 0.1? See [docs/migrating.md](docs/migrating.md#01-to-02).
+Upgrading from 0.1? Upgrade to 0.2.x first: see [docs/migrating.md](docs/migrating.md#01-to-02).
 
 ## Requirements
 
@@ -137,7 +137,7 @@ are not editable: they are shown in the site's default language, and their menu 
 per page. An administrator can delete one subscriber, purge the expired pending sign-ups right away, and download
 the CSV through a link valid for five minutes.
 
-The page also shows a banner when something stops sign-ups or Turnstile: a missing signing secret on a 0.1 site
+The page also shows a banner when something stops sign-ups or Turnstile: subscribers whose signing secret is no longer stored
 (see [Signing secret](#signing-secret)), a Turnstile secret key that cannot be decrypted, or a site key without a
 secret key.
 
@@ -203,7 +203,6 @@ The package needs no variable of its own. These are needed only in the cases lis
 | Variable | Needed | Purpose |
 | --- | --- | --- |
 | `EMDASH_ENCRYPTION_KEY` | to store the Turnstile secret key | EmDash's key for encrypting plugin secret settings. |
-| `WAITLIST_SECRET` | once, to migrate a 0.1 site | The 0.1 signing secret, adopted on the first request that needs it. See [Signing secret](#signing-secret). |
 | `EMDASH_SITE_URL` | unless EmDash gets the site URL another way | Public origin of the site, such as `https://example.com`. See [Site URL](#site-url). |
 | `EMDASH_TRUSTED_PROXY_HEADERS` | off Cloudflare, with Turnstile | Comma-separated header names EmDash reads the visitor IP from, such as `x-real-ip`. |
 
@@ -250,25 +249,21 @@ The plugin signs unsubscribe and export links, and derives subscriber ids, from 
 generates that secret on the first request that needs it, 32 random bytes, and keeps it in its own plugin
 storage. It is never a setting, so it never shows in the admin, in the admin API or in a page.
 
-A site upgraded from 0.1 must keep its 0.1 secret, since every stored id and every link already sent depends on
-it. When no secret is stored yet and `WAITLIST_SECRET` holds at least 32 characters, the plugin stores that value
-instead of a random one, on the first request that needs a secret, for example the first admin visit. After
-that the variable is never read again and can be removed.
+The secret lives in the database, in the plugin's `meta` storage collection under the document `secret`, beside
+the subscribers. A backup of the database must include it: subscribers restored without their secret can no
+longer be unsubscribed nor found by their address.
 
-If no secret is stored, `WAITLIST_SECRET` is missing or too short, and the list already holds subscribers, the
-plugin refuses to generate a secret: a random one would orphan every subscriber, for good. Sign-ups answer
-"unavailable", confirm, unsubscribe and the CSV download answer HTTP 503, and the subscribers page names the
-missing variable. Set `WAITLIST_SECRET` to the 0.1 value and reload.
-
-The `WAITLIST_SECRET` seed goes away in 0.3.
+If no secret is stored and the list already holds subscribers, the plugin refuses to generate a secret: a random
+one would orphan every subscriber, for good. Sign-ups answer "unavailable", confirm, unsubscribe and the CSV
+download answer HTTP 503, and the subscribers page gives the reason. Restore the `secret` document of the
+plugin's `meta` storage from a backup and reload.
 
 ### Do not rotate the signing secret
 
 The secret derives every subscriber id and signs every unsubscribe link. Replacing it, for instance by deleting
 the plugin's stored secret, changes every id: all the unsubscribe links already sent, in e-mails and in
 exported CSVs, stop working, and the subscribers already stored can no longer be found by their address, so a
-returning address is stored again beside the old document. Changing `WAITLIST_SECRET` once the secret is stored has
-no effect.
+returning address is stored again beside the old document.
 
 ## Pages
 
