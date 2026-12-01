@@ -135,3 +135,17 @@ test("German starts from the English texts, and a German translation reaches the
   await page.goto(HOME.en);
   await expect(page.getByRole("button", { name: copy("en")("form.submit") })).toBeVisible();
 });
+
+test("the Settings tab saves a site name that the visitor form then shows", async ({ page }) => {
+  test.slow();
+  const siteName = `Typed ${test.info().repeatEachIndex}`;
+  await openAdminSession(page.request);
+  await openTab(page, admin("admin.tab.settings"));
+  await page.getByLabel(admin("admin.settings.siteName"), { exact: true }).fill(siteName);
+  await page.getByRole("button", { name: admin("admin.settings.save"), exact: true }).click();
+  await expect(page.getByText(admin("admin.settings.saved"))).toBeVisible();
+  await expect(page.getByLabel(admin("admin.settings.siteName"), { exact: true })).toHaveValue(siteName);
+
+  await page.goto(HOME.en);
+  await expect(page.getByRole("checkbox", { name: copy("en", siteName)("form.consent") })).toBeVisible();
+});

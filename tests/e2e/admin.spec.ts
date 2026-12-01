@@ -104,3 +104,16 @@ test("schedules the purge on install", async ({ request }) => {
   expect((await request.get("/")).ok()).toBe(true);
   await expectConfiguredSchedule(SITE_DATABASE);
 });
+
+test("the admin page follows the admin language, French under EmDash's emdash-locale cookie", async ({ page, baseURL }) => {
+  test.slow();
+  const text = copy("fr");
+  await openAdminSession(page.request);
+  await page.context().addCookies([{ name: "emdash-locale", value: "fr", url: baseURL ?? "" }]);
+  await page.goto(ADMIN_PAGE);
+  await expect(page.getByRole("heading", { name: text("admin.title"), exact: true })).toBeVisible({ timeout: ADMIN_RENDER_TIMEOUT });
+  await expect(page.getByRole("tab")).toHaveText([text("admin.tab.subscribers"), text("admin.tab.texts"), text("admin.tab.settings")]);
+  await expect(page.getByRole("link", { name: text("admin.download") })).toBeVisible();
+  await page.getByRole("tab", { name: text("admin.tab.settings") }).click();
+  await expect(page.getByLabel(text("admin.settings.siteName"), { exact: true })).toBeVisible();
+});
