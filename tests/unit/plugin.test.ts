@@ -61,6 +61,7 @@ describe("createPlugin", () => {
   test("offers the four language choices, the first one being the default", () =>
     expect(plugin.admin.settingsSchema?.["locales"]).toMatchObject({
       type: "select",
+      description: "The languages offered; the first one is the default. Default: English.",
       options: [
         { value: "en", label: "English" },
         { value: "fr", label: "French" },

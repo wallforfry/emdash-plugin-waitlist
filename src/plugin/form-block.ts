@@ -1,5 +1,7 @@
 import type { PortableTextBlockConfig } from "emdash";
 import { FORM_BLOCK_FIELDS, FORM_BLOCK_TYPE, SITE_DEFAULT_LOCALE } from "../core/form-block.js";
+import { LOCALES } from "../core/settings.js";
+import { localeLabel } from "./settings.js";
 
 /** Block fields are fixed when the plugin is defined, so the language list is static, not the configured one. */
 export const FORM_BLOCK: PortableTextBlockConfig = {
@@ -15,8 +17,7 @@ export const FORM_BLOCK: PortableTextBlockConfig = {
       label: "Language",
       options: [
         { value: SITE_DEFAULT_LOCALE, label: "Site default" },
-        { value: "en", label: "English" },
-        { value: "fr", label: "French" },
+        ...LOCALES.map((locale) => ({ value: locale, label: localeLabel(locale) })),
       ],
       initial_value: SITE_DEFAULT_LOCALE,
     },

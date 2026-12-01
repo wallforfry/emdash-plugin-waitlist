@@ -5,6 +5,13 @@ import type { TextOverrides } from "./texts.js";
 
 export const LOCALES = ["en", "fr"] as const;
 export type Locale = (typeof LOCALES)[number];
+export const DEFAULT_LOCALE: Locale = LOCALES[0];
+
+const orderingsOf = (pool: readonly Locale[]): readonly (readonly Locale[])[] =>
+  pool.flatMap((first) => [[first], ...orderingsOf(pool.filter((locale) => locale !== first)).map((rest) => [first, ...rest])]);
+
+/** Every value the `locales` setting accepts, shortest first: each language set in each order, the first being the default. */
+export const LOCALE_CHOICES: readonly (readonly Locale[])[] = orderingsOf(LOCALES).toSorted((a, b) => a.length - b.length);
 
 export const SETTING_KEYS = [
   "siteName",
@@ -105,14 +112,14 @@ export const readSettings = (raw: RawSettings, site: SiteFacts): Readonly<{ sett
   const siteKey = readField("turnstileSiteKey", raw.turnstileSiteKey, turnstileSiteKeySchema);
   const en = readMessages("en", raw["messages.en"]);
   const fr = readMessages("fr", raw["messages.fr"]);
-  const servedLocales = locales.value ?? ["en"];
+  const servedLocales = locales.value ?? [DEFAULT_LOCALE];
   const normalizedReplyTo = replyTo.value === undefined ? null : normalizeEmail(replyTo.value);
   const turnstileOn = siteKey.value !== undefined && site.turnstileSecretSet;
   return {
     settings: {
       siteName: siteName.value,
       locales: servedLocales,
-      defaultLocale: servedLocales[0] ?? "en",
+      defaultLocale: servedLocales[0] ?? DEFAULT_LOCALE,
       messages: {
         ...(en.value === undefined ? {} : { en: en.value }),
         ...(fr.value === undefined ? {} : { fr: fr.value }),

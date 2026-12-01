@@ -1,14 +1,25 @@
 import type { PluginContext, SettingField } from "emdash";
 import {
+  DEFAULT_LOCALE,
   DEFAULT_PENDING_TTL_DAYS,
   DEFAULT_PURGE_SCHEDULE,
   PENDING_TTL_DAYS_RANGE,
   isUnset,
+  LOCALE_CHOICES,
   readRawSettings,
   readSettings,
+  type Locale,
   type SettingKey,
   type Settings,
 } from "../core/settings.js";
+import { resolveMessages } from "../messages/index.js";
+
+const ADMIN_TEXTS = resolveMessages("en", undefined);
+
+/** The language's name in English, the language of every EmDash admin label this plugin declares. */
+export const localeLabel = (locale: Locale): string => ADMIN_TEXTS[`admin.texts.${locale}`];
+
+const listFormat = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
  * No field declares a `default`: EmDash's form would write it back on the first save, freezing the package's
@@ -23,13 +34,8 @@ export const SETTINGS_SCHEMA: Record<SettingKey, SettingField> = {
   locales: {
     type: "select",
     label: "Languages",
-    description: "The languages offered; the first one is the default. Default: English.",
-    options: [
-      { value: "en", label: "English" },
-      { value: "fr", label: "French" },
-      { value: "en,fr", label: "English and French" },
-      { value: "fr,en", label: "French and English" },
-    ],
+    description: `The languages offered; the first one is the default. Default: ${localeLabel(DEFAULT_LOCALE)}.`,
+    options: LOCALE_CHOICES.map((choice) => ({ value: choice.join(","), label: listFormat.format(choice.map(localeLabel)) })),
   },
   replyTo: {
     type: "email",
