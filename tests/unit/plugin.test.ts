@@ -24,6 +24,30 @@ describe("createPlugin", () => {
       { path: "/texts", label: "Texts", icon: "text" },
     ]));
 
+  test("contributes the waiting list form block to the editor", () =>
+    expect(plugin.admin.portableTextBlocks).toEqual([
+      {
+        type: "waitlistForm",
+        label: "Waiting list form",
+        icon: "envelope",
+        category: "Forms",
+        description: "Sign-up form for the waiting list",
+        fields: [
+          {
+            type: "select",
+            action_id: "locale",
+            label: "Language",
+            options: [
+              { value: "", label: "Site default" },
+              { value: "en", label: "English" },
+              { value: "fr", label: "French" },
+            ],
+          },
+          { type: "text_input", action_id: "returnTo", label: "Return path", placeholder: "/thanks" },
+        ],
+      },
+    ]));
+
   test("declares one admin setting per setting key, none with a default", () => {
     const schema = plugin.admin.settingsSchema ?? {};
     expect(Object.keys(schema)).toEqual([...SETTING_KEYS]);

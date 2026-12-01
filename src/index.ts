@@ -35,6 +35,7 @@ export default function waitlist(input: WaitlistOptions = {}): WaitlistIntegrati
     version: VERSION,
     format: "native",
     entrypoint: `${PACKAGE}/plugin`,
+    componentsEntry: `${PACKAGE}/blocks`,
     options,
   };
   const state = { pluginRead: false };

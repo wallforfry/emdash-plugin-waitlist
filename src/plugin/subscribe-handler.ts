@@ -1,5 +1,5 @@
 import { buildConfirmationEmail, type ConfirmationEmail } from "../core/confirmation-email.js";
-import { feedbackLocation, type FieldError } from "../core/feedback.js";
+import { DEFAULT_FORM_ANCHOR, feedbackLocation, type FieldError } from "../core/feedback.js";
 import type { Settings } from "../core/settings.js";
 import type { SubscriberStore } from "../core/store.js";
 import { parseSubscribeForm, type FormEntry, type SubscribeRequest } from "../core/subscribe-form.js";
@@ -128,10 +128,10 @@ export const handleSubscribe = async (deps: SubscribeDeps, entries: readonly For
     defaultLocale: settings.defaultLocale,
     turnstile: settings.turnstile !== false,
   });
-  if (!parsed.ok && parsed.field === "bot") return feedbackLocation("/", { ok: true });
+  if (!parsed.ok && parsed.field === "bot") return feedbackLocation("/", { ok: true }, DEFAULT_FORM_ANCHOR);
 
-  const returnTo = parsed.ok ? parsed.request.returnTo : parsed.returnTo;
-  const fail = (field: FieldError): string => feedbackLocation(returnTo, { ok: false, field });
+  const { returnTo, anchor } = parsed.ok ? parsed.request : parsed;
+  const fail = (field: FieldError): string => feedbackLocation(returnTo, { ok: false, field }, anchor);
   const ready = readiness(deps);
   if (!ready.ok) {
     deps.log.error(`Waitlist sign-up refused: ${ready.missing.join("; ")}`);
@@ -141,7 +141,7 @@ export const handleSubscribe = async (deps: SubscribeDeps, entries: readonly For
   if (!(await passesTurnstile(deps, ready, parsed.request))) return fail("captcha");
 
   const failures = await register(deps, ready, parsed.request);
-  if (failures.length === 0) return feedbackLocation(returnTo, { ok: true });
+  if (failures.length === 0) return feedbackLocation(returnTo, { ok: true }, anchor);
   failures.forEach((line) => deps.log.error(line));
   return fail("unavailable");
 };

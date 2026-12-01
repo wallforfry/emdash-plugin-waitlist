@@ -1,0 +1,43 @@
+import { describe, expect, test } from "vitest";
+import { formModel } from "../../src/astro/form-model.js";
+import { settingsOf } from "./settings-fixture.js";
+
+const settings = settingsOf();
+
+describe("formModel anchor", () => {
+  const url = new URL("https://acme.test/pricing");
+
+  test("without an anchor, the form keeps the 0.1 one", () => {
+    const model = formModel({ settings, url });
+    expect(model.anchor).toBe("waitlist");
+    expect(model.returnTo).toBe("/pricing#waitlist");
+  });
+
+  test("an anchor names the instance and its return path", () => {
+    const model = formModel({ settings, url, anchor: "waitlist-abc" });
+    expect(model.anchor).toBe("waitlist-abc");
+    expect(model.returnTo).toBe("/pricing#waitlist-abc");
+  });
+
+  test("the anchor is sanitised before it reaches the id and the return path", () => {
+    const model = formModel({ settings, url, anchor: "waitlist-\"><x" });
+    expect(model.anchor).toBe("waitlist-x");
+    expect(model.returnTo).toBe("/pricing#waitlist-x");
+  });
+
+  test("an explicit returnTo wins over the anchor", () =>
+    expect(formModel({ settings, url, anchor: "waitlist-abc", returnTo: "/thanks" }).returnTo).toBe("/thanks"));
+
+  test("two forms on one page: the feedback shows on the submitted one only", () => {
+    const back = new URL("https://acme.test/pricing?waitlist=ok&wl_form=waitlist-abc");
+    expect(formModel({ settings, url: back, anchor: "waitlist-abc" }).feedback).toMatchObject({ ok: true });
+    expect(formModel({ settings, url: back, anchor: "waitlist-def" }).feedback).toBeNull();
+    expect(formModel({ settings, url: back }).feedback).toBeNull();
+  });
+
+  test("feedback for the default form leaves the block forms alone", () => {
+    const back = new URL("https://acme.test/pricing?waitlist=error&field=email");
+    expect(formModel({ settings, url: back }).feedback).toMatchObject({ ok: false, field: "email" });
+    expect(formModel({ settings, url: back, anchor: "waitlist-abc" }).feedback).toBeNull();
+  });
+});

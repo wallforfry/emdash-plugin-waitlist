@@ -110,6 +110,7 @@ describe("formModel", () => {
       consent: "consent",
       locale: "locale",
       returnTo: "returnTo",
+      anchor: "wl_form",
       honeypot: "wl_hp_field",
       turnstile: "cf-turnstile-response",
     });

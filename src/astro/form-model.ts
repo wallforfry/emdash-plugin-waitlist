@@ -1,5 +1,5 @@
 import { MAX_EMAIL_LENGTH } from "../core/email-address.js";
-import { readFeedback, type FieldError } from "../core/feedback.js";
+import { formAnchor, readFeedback, type FieldError } from "../core/feedback.js";
 import { ROUTE_PREFIX } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
 import type { Locale, Settings } from "../core/settings.js";
@@ -21,12 +21,11 @@ const TURNSTILE_CALLBACKS = {
 /** The button comes back on if the widget never answers; the plugin rejects the missing token anyway. */
 const TURNSTILE_FALLBACK_MS = 10_000;
 
-/** The anchor the form sits under, so the redirect lands back on it. */
-export const FORM_ANCHOR = "waitlist";
-
 export type FormFeedback = Readonly<{ ok: true; text: string } | { ok: false; field: FieldError; text: string }>;
 
 export type FormModel = Readonly<{
+  /** Id of the element the form sits under, so the redirect lands back on it. */
+  anchor: string;
   lang: Locale;
   action: string;
   fields: typeof SUBSCRIBE_FIELDS;
@@ -43,18 +42,26 @@ export type FormModel = Readonly<{
   }> | null;
 }>;
 
-export type FormInput = Readonly<{ settings: Settings; url: URL; locale?: string; returnTo?: string }>;
+export type FormInput = Readonly<{
+  settings: Settings;
+  url: URL;
+  locale?: string;
+  returnTo?: string;
+  anchor?: string;
+}>;
 
-export const formModel = ({ settings, url, locale, returnTo }: FormInput): FormModel => {
+export const formModel = ({ settings, url, locale, returnTo, anchor: requested }: FormInput): FormModel => {
+  const anchor = formAnchor(requested);
   const lang = servedLocale(locale, settings);
   const messages = resolveMessages(lang, settings.messages);
-  const outcome = readFeedback(url.searchParams);
+  const outcome = readFeedback(url.searchParams, anchor);
   return {
+    anchor,
     lang,
     action: `${ROUTE_PREFIX}/subscribe`,
     fields: SUBSCRIBE_FIELDS,
     maxEmailLength: MAX_EMAIL_LENGTH,
-    returnTo: safeReturnPath(returnTo ?? `${url.pathname}#${FORM_ANCHOR}`),
+    returnTo: safeReturnPath(returnTo ?? `${url.pathname}#${anchor}`),
     labels: {
       email: messages["form.emailLabel"],
       placeholder: messages["form.emailPlaceholder"],

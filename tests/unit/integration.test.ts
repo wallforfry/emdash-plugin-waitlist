@@ -35,6 +35,7 @@ describe("waitlist integration", () => {
       version: VERSION,
       format: "native",
       entrypoint: "emdash-plugin-waitlist/plugin",
+      componentsEntry: "emdash-plugin-waitlist/blocks",
       options: { basePath: "/waitlist" },
     }));
 

@@ -1,5 +1,5 @@
 import { normalizeEmail } from "./email-address.js";
-import type { FieldError } from "./feedback.js";
+import { formAnchor, type FieldError } from "./feedback.js";
 import { servedLocale } from "./locales.js";
 
 export type FormEntry = Readonly<{ name: string; value: string }>;
@@ -8,6 +8,7 @@ export type SubscribeRequest = Readonly<{
   email: string;
   locale: string;
   returnTo: string;
+  anchor: string;
   turnstileToken: string | null;
 }>;
 
@@ -19,7 +20,7 @@ export type SubscribeFormConfig = Readonly<{
 
 export type SubscribeFormResult = Readonly<
   | { ok: true; request: SubscribeRequest }
-  | { ok: false; field: FieldError; returnTo: string; locale: string }
+  | { ok: false; field: FieldError; returnTo: string; locale: string; anchor: string }
   | { ok: false; field: "bot" }
 >;
 
@@ -29,6 +30,7 @@ export const SUBSCRIBE_FIELDS = {
   consent: "consent",
   locale: "locale",
   returnTo: "returnTo",
+  anchor: "wl_form",
   honeypot: "wl_hp_field",
   turnstile: "cf-turnstile-response",
 } as const;
@@ -65,7 +67,8 @@ export const parseSubscribeForm = (
 
   const locale = servedLocale(formValue(entries, SUBSCRIBE_FIELDS.locale), config);
   const returnTo = safeReturnPath(formValue(entries, SUBSCRIBE_FIELDS.returnTo));
-  const fail = (field: FieldError): SubscribeFormResult => ({ ok: false, field, returnTo, locale });
+  const anchor = formAnchor(formValue(entries, SUBSCRIBE_FIELDS.anchor));
+  const fail = (field: FieldError): SubscribeFormResult => ({ ok: false, field, returnTo, locale, anchor });
 
   const email = normalizeEmail(formValue(entries, SUBSCRIBE_FIELDS.email));
   if (email === null) return fail("email");
@@ -75,6 +78,6 @@ export const parseSubscribeForm = (
 
   return {
     ok: true,
-    request: { email, locale, returnTo, turnstileToken: token === "" ? null : token },
+    request: { email, locale, returnTo, anchor, turnstileToken: token === "" ? null : token },
   };
 };

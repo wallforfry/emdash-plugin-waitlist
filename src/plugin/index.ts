@@ -2,6 +2,7 @@ import { definePlugin } from "emdash";
 import { PLUGIN_ID } from "../core/links.js";
 import { resolveOptions } from "../options.js";
 import { VERSION } from "../version.js";
+import { FORM_BLOCK } from "./form-block.js";
 import { createHooks } from "./hooks.js";
 import { createRoutes } from "./routes.js";
 import { secretFromContext } from "./secret.js";
@@ -25,6 +26,7 @@ export const createPlugin = (input: unknown) => {
         { path: "/", label: "Waiting list", icon: "envelope" },
         { path: TEXTS_PAGE, label: "Texts", icon: "text" },
       ],
+      portableTextBlocks: [FORM_BLOCK],
     },
   });
 };

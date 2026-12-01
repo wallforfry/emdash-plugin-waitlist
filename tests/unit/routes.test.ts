@@ -87,6 +87,15 @@ describe("handleSubscribe", () => {
     expect(recorder.mails[0]?.text).toContain("&l=fr");
   });
 
+  test("the redirect names the form that was submitted", async () => {
+    expect(await handleSubscribe(deps(), signUp({ returnTo: "/p#waitlist-abc", wl_form: "waitlist-abc" }))).toBe(
+      "/p?waitlist=ok&wl_form=waitlist-abc#waitlist-abc",
+    );
+    expect(await handleSubscribe(deps(), signUp({ email: "x", returnTo: "/p", wl_form: "waitlist-abc" }))).toBe(
+      "/p?waitlist=error&field=email&wl_form=waitlist-abc",
+    );
+  });
+
   test("the reply-to option reaches the mail", async () => {
     await handleSubscribe(deps({ settings: settingsOf({ replyTo: "hi@acme.test" }) }), signUp());
     expect(recorder.mails[0]?.replyTo).toBe("hi@acme.test");

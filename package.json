@@ -36,6 +36,10 @@
       "types": "./dist/plugin/index.d.ts",
       "default": "./dist/plugin/index.js"
     },
+    "./blocks": {
+      "types": "./dist/astro/blocks.d.ts",
+      "default": "./dist/astro/blocks.js"
+    },
     "./WaitlistForm.astro": "./dist/astro/WaitlistForm.astro",
     "./pages/*.astro": "./dist/astro/pages/*.astro"
   },
