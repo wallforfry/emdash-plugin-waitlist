@@ -155,7 +155,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
     methods: ["POST"],
     request: { body: "json" },
     handler: async (ctx) => {
-      const { settings } = await loadSettings(ctx);
+      const { settings, turnstileSecret } = await loadSettings(ctx);
       await ensurePurgeScheduled(ctx, settings.purgeSchedule);
       const messages = resolveMessages(settings.defaultLocale, settings.messages);
       const secret = await wiring.secretOf(ctx);
@@ -166,6 +166,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
           policy: policyOf(settings, secret.secret),
           pendingTtlDays: settings.pendingTtlDays,
           turnstileWithoutSecret: settings.turnstileSiteKeyWithoutSecret,
+          turnstileSecretUnreadable: turnstileSecret.kind === "unreadable",
           messages,
           now: new Date(),
           downloadEndpoint: absoluteUrl(ctx, `${ROUTE_PREFIX}/export-download`),

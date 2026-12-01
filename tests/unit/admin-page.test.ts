@@ -35,6 +35,7 @@ const deps = (now = T0): AdminDeps => ({
   policy: POLICY,
   pendingTtlDays: SETTINGS.pendingTtlDays,
   turnstileWithoutSecret: false,
+  turnstileSecretUnreadable: false,
   messages: MESSAGES,
   now,
   downloadEndpoint: ENDPOINT,
@@ -117,6 +118,12 @@ describe("handleAdmin", () => {
     });
     expect(validateBlockResponse(warned, {}).errors).toEqual([]);
     expect(validateBlockResponse(renderUnavailableAdminPage(MESSAGES, "WAITLIST_SECRET is required"), {}).errors).toEqual([]);
+  });
+
+  test("an undecryptable Turnstile secret shows an error banner that passes validation", async () => {
+    const response = await handleAdmin({ ...deps(), turnstileSecretUnreadable: true }, { type: "page_load", page: "/" });
+    expect(blockOf(response, "banner")).toMatchObject({ variant: "error", title: MESSAGES["admin.signupsRefused"] });
+    expect(validateBlockResponse(response, {}).errors).toEqual([]);
   });
 
   test("no banner shows while Turnstile is configured consistently", async () =>

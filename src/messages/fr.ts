@@ -56,6 +56,7 @@ export const fr: Messages = {
   "admin.createdAt": "Inscription",
   "admin.confirmedAt": "Confirmation",
   "admin.unavailable": "La liste d'attente est indisponible",
+  "admin.signupsRefused": "Les inscriptions sont refusées",
   "admin.turnstileWithoutSecret":
     "Turnstile est désactivé : la clé de site est renseignée, mais pas la clé secrète. Saisissez la clé secrète dans les réglages pour l'activer.",
 };

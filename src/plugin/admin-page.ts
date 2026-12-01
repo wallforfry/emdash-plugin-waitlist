@@ -1,5 +1,6 @@
 import type { Subscriber } from "../core/store.js";
 import { formatMessage, type Messages } from "../messages/index.js";
+import { TURNSTILE_SECRET_UNREADABLE } from "./settings.js";
 
 export const ACTION = { purge: "purge", delete: "delete", page: "page" } as const;
 
@@ -20,6 +21,7 @@ export type AdminView = Readonly<{
   downloadTtlMinutes: number;
   pendingTtlDays: number;
   turnstileWithoutSecret: boolean;
+  turnstileSecretUnreadable: boolean;
   toast?: Toast;
 }>;
 
@@ -114,6 +116,16 @@ const listActions = ({ messages, downloadUrl, pendingTtlDays }: AdminView) => ({
 export const renderAdminPage = (view: AdminView) => ({
   blocks: [
     { type: "header", text: view.messages["admin.title"] },
+    ...(view.turnstileSecretUnreadable
+      ? [
+          {
+            type: "banner",
+            variant: "error",
+            title: view.messages["admin.signupsRefused"],
+            description: TURNSTILE_SECRET_UNREADABLE,
+          },
+        ]
+      : []),
     ...(view.turnstileWithoutSecret
       ? [{ type: "banner", variant: "alert", description: view.messages["admin.turnstileWithoutSecret"] }]
       : []),

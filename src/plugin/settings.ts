@@ -59,10 +59,14 @@ export const SETTINGS_SCHEMA: Record<SettingKey, SettingField> = {
   },
 };
 
-export const UNREADABLE = "unreadable";
+/** `unreadable` is a value stored but impossible to decrypt. */
+export type TurnstileSecret = Readonly<{ kind: "set"; value: string } | { kind: "unset" } | { kind: "unreadable" }>;
 
-/** `null` when unset, `"unreadable"` when stored but impossible to decrypt. */
-export type TurnstileSecret = string | null | typeof UNREADABLE;
+export const TURNSTILE_SECRET_UNREADABLE =
+  "the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)";
+
+const UNSET: TurnstileSecret = { kind: "unset" };
+const UNREADABLE: TurnstileSecret = { kind: "unreadable" };
 
 export type LoadedSettings = Readonly<{ settings: Settings; turnstileSecret: TurnstileSecret }>;
 
@@ -71,8 +75,8 @@ export type SettingsContext = Readonly<Pick<PluginContext, "settings" | "site" |
 const readTurnstileSecret = async (ctx: SettingsContext): Promise<TurnstileSecret> => {
   try {
     const value = await ctx.settings.get<unknown>("turnstileSecretKey");
-    if (isUnset(value)) return null;
-    return typeof value === "string" ? value : UNREADABLE;
+    if (isUnset(value)) return UNSET;
+    return typeof value === "string" ? { kind: "set", value } : UNREADABLE;
   } catch {
     return UNREADABLE;
   }
@@ -90,7 +94,7 @@ export const loadSettings = async (ctx: SettingsContext): Promise<LoadedSettings
   const { settings, dropped } = readSettings(raw, {
     name: ctx.site.name,
     host: hostOf(ctx.site.url),
-    turnstileSecretSet: turnstileSecret !== null,
+    turnstileSecretSet: turnstileSecret.kind !== "unset",
   });
   if (dropped.length > 0) ctx.log.warn(`Invalid waitlist settings, defaults used: ${dropped.join(", ")}`);
   return { settings, turnstileSecret };

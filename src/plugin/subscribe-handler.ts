@@ -9,7 +9,7 @@ import { verifyTurnstile } from "../core/turnstile.js";
 import { resolveMessages } from "../messages/index.js";
 import { policyOf, TURNSTILE_TIMEOUT_MS } from "./policy.js";
 import type { SecretOutcome } from "./secret.js";
-import { UNREADABLE, type TurnstileSecret } from "./settings.js";
+import { TURNSTILE_SECRET_UNREADABLE, type TurnstileSecret } from "./settings.js";
 
 export type Mailer = Readonly<{ send(message: ConfirmationEmail): Promise<void> }>;
 export type ErrorLog = Readonly<{ error(message: string): void }>;
@@ -36,29 +36,35 @@ type Readiness = Readonly<
 >;
 type Ready = Extract<Readiness, { ok: true }>;
 
-/** An unreadable Turnstile secret refuses sign-ups rather than silently dropping the bot check. */
-const missingPrerequisites = (deps: SubscribeDeps): readonly string[] => [
+type TurnstileCheck = Readonly<{ kind: "off" } | { kind: "on"; secret: string } | { kind: "unreadable" }>;
+
+/** Turnstile is on when both keys are set, so an unset secret is off whatever the site key says. */
+const turnstileCheck = ({ settings, turnstileSecret }: SubscribeDeps): TurnstileCheck => {
+  if (settings.turnstile === false) return { kind: "off" };
+  switch (turnstileSecret.kind) {
+    case "set":
+      return { kind: "on", secret: turnstileSecret.value };
+    case "unset":
+      return { kind: "off" };
+    case "unreadable":
+      return { kind: "unreadable" };
+  }
+};
+
+/** An unreadable secret while Turnstile is on refuses sign-ups rather than silently dropping the bot check. */
+const missingPrerequisites = (deps: SubscribeDeps, turnstile: TurnstileCheck): readonly string[] => [
   ...(deps.secret.ok ? [] : [deps.secret.reason]),
   ...(deps.siteUrl === "" ? ["the site URL is not configured in EmDash"] : []),
   ...(deps.mailer === undefined ? ["no email provider is configured in EmDash"] : []),
-  ...(deps.turnstileSecret === UNREADABLE
-    ? ["the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)"]
-    : []),
-  ...(deps.settings.turnstile !== false && deps.turnstileSecret === null
-    ? ["the Turnstile secret key is missing while Turnstile is on"]
-    : []),
+  ...(turnstile.kind === "unreadable" ? [TURNSTILE_SECRET_UNREADABLE] : []),
 ];
 
 const readiness = (deps: SubscribeDeps): Readiness => {
-  const { secret, mailer, settings } = deps;
-  const missing = missingPrerequisites(deps);
+  const { secret, mailer } = deps;
+  const turnstile = turnstileCheck(deps);
+  const missing = missingPrerequisites(deps, turnstile);
   return secret.ok && mailer !== undefined && missing.length === 0
-    ? {
-        ok: true,
-        secret: secret.secret,
-        turnstileSecret: settings.turnstile === false ? null : deps.turnstileSecret,
-        mailer,
-      }
+    ? { ok: true, secret: secret.secret, turnstileSecret: turnstile.kind === "on" ? turnstile.secret : null, mailer }
     : { ok: false, missing };
 };
 

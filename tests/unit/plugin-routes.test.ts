@@ -100,6 +100,14 @@ describe("an undecryptable Turnstile secret", () => {
   });
 });
 
+describe("an undecryptable Turnstile secret without a site key", () => {
+  test("leaves sign-ups open, since Turnstile is off", async () => {
+    site.settings.fail("turnstileSecretKey");
+    expect(locationOf(await signUp())).toBe("/?waitlist=ok");
+    expect(errors()).toEqual([]);
+  });
+});
+
 describe("no signing secret for existing subscribers", () => {
   beforeEach(seedSubscriber);
 
@@ -132,6 +140,18 @@ describe("the admin page", () => {
     await site.settings.access.set("turnstileSiteKey", "site-key");
     expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
       { type: "banner", variant: "alert", description: expect.stringContaining("secret key") },
+    ]);
+  });
+
+  test("shows the undecryptable Turnstile secret as an error banner, worded like the log", async () => {
+    site.settings.fail("turnstileSecretKey");
+    expect(bannersOf(await call("admin", { type: "page_load", page: "/" }))).toEqual([
+      {
+        type: "banner",
+        variant: "error",
+        title: "Sign-ups are refused",
+        description: "the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)",
+      },
     ]);
   });
 

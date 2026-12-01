@@ -43,7 +43,7 @@ const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
   settings: BILINGUAL,
   basePath: "/waitlist",
   secret: STORED,
-  turnstileSecret: null,
+  turnstileSecret: { kind: "unset" },
   store,
   mailer: { send: async (message) => void recorder.mails.push(message) },
   siteUrl: SITE,
@@ -58,7 +58,7 @@ const deps = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps => ({
 const withTurnstile = (overrides: Partial<SubscribeDeps> = {}): SubscribeDeps =>
   deps({
     settings: settingsOf({ turnstileSiteKey: "site-key" }, true),
-    turnstileSecret: "ts",
+    turnstileSecret: { kind: "set", value: "ts" },
     ...overrides,
   });
 
@@ -102,11 +102,10 @@ describe("handleSubscribe", () => {
     ["no signing secret", deps, { secret: REFUSED }, "WAITLIST_SECRET"],
     ["no site URL", deps, { siteUrl: "" }, "site URL"],
     ["no mail provider", deps, { mailer: undefined }, "email"],
-    ["no Turnstile secret", withTurnstile, { turnstileSecret: null }, "Turnstile secret key is missing"],
     [
-      "an undecryptable Turnstile secret",
+      "an undecryptable Turnstile secret while Turnstile is on",
       withTurnstile,
-      { turnstileSecret: "unreadable" },
+      { turnstileSecret: { kind: "unreadable" } },
       "the Turnstile secret key cannot be decrypted (check EMDASH_ENCRYPTION_KEY)",
     ],
   ])("%s answers unavailable, writes and sends nothing, and logs once", async (_name, build, overrides, named) => {
@@ -145,6 +144,18 @@ describe("handleSubscribe", () => {
 
   test("an accepted Turnstile token lets the sign-up through", async () => {
     expect(await handleSubscribe(withTurnstile(), signUp({ "cf-turnstile-response": "token" }))).toBe("/?waitlist=ok");
+    expect(recorder.mails).toHaveLength(1);
+  });
+
+  test("an undecryptable Turnstile secret without a site key lets the sign-up through", async () => {
+    expect(await handleSubscribe(deps({ turnstileSecret: { kind: "unreadable" } }), signUp())).toBe("/?waitlist=ok");
+    expect(recorder.mails).toHaveLength(1);
+    expect(recorder.errors).toEqual([]);
+  });
+
+  test("a stored secret without a site key leaves Turnstile off", async () => {
+    await handleSubscribe(deps({ turnstileSecret: { kind: "set", value: "ts" } }), signUp());
+    expect(recorder.fetches).toEqual([]);
     expect(recorder.mails).toHaveLength(1);
   });
 
