@@ -46,8 +46,15 @@ describe("signingSecret", () => {
     const outcome = await signingSecret(deps(meta, { subscribersExist: async () => true }));
     expect(outcome).toEqual({
       ok: false,
-      reason: "WAITLIST_SECRET is required once to adopt existing subscribers (no signing secret stored yet)",
+      reason: "WAITLIST_SECRET (the 0.1 value, at least 32 characters) is required once to adopt existing subscribers (no signing secret stored yet)",
     });
+    expect(meta.value()).toBeUndefined();
+  });
+
+  test("existing subscribers with a seed too short are refused, with a reason naming the length", async () => {
+    const meta = metaStore(null);
+    const outcome = await signingSecret(deps(meta, { seed: "short", subscribersExist: async () => true }));
+    expect(outcome).toMatchObject({ ok: false, reason: expect.stringContaining("at least 32 characters") });
     expect(meta.value()).toBeUndefined();
   });
 

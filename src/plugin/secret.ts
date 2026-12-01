@@ -32,7 +32,7 @@ const adopted = (secret: string): SecretOutcome => ({ ok: true, secret });
 
 const REFUSAL: SecretOutcome = {
   ok: false,
-  reason: "WAITLIST_SECRET is required once to adopt existing subscribers (no signing secret stored yet)",
+  reason: "WAITLIST_SECRET (the 0.1 value, at least 32 characters) is required once to adopt existing subscribers (no signing secret stored yet)",
 };
 
 /** Stored value first, then the 0.1 seed, then a fresh random one; a lost insert race yields the winner's value. */

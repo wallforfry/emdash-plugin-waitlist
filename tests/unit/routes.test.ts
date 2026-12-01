@@ -11,7 +11,7 @@ import { settingsOf } from "./settings-fixture.js";
 
 const SECRET = "s".repeat(32);
 const STORED = { ok: true, secret: SECRET } as const;
-const REFUSED = { ok: false, reason: "WAITLIST_SECRET is required once to adopt existing subscribers" } as const;
+const REFUSED = { ok: false, reason: "WAITLIST_SECRET (the 0.1 value, at least 32 characters) is required once to adopt existing subscribers (no signing secret stored yet)" } as const;
 const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;

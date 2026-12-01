@@ -43,7 +43,7 @@ pnpm add emdash-plugin-waitlist@^0.2.0
 Leave `WAITLIST_SECRET` set where the server runs. On the first request that needs it, for example the first
 admin visit, the plugin stores its value as the signing secret, so every subscriber id and every unsubscribe link already sent keeps working. Without it, a list that
 already holds subscribers refuses to start: sign-ups answer "unavailable", confirm and unsubscribe answer HTTP
-503, and the subscribers page says that `WAITLIST_SECRET` is required. No subscriber or stored setting is
+503, and the subscribers page says that `WAITLIST_SECRET`, the 0.1 value of at least 32 characters, is required. No subscriber or stored setting is
 changed in that state: set the variable and reload.
 
 ### Step 2: remove the moved options
