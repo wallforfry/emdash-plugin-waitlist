@@ -38,10 +38,11 @@ describe("createPlugin", () => {
             action_id: "locale",
             label: "Language",
             options: [
-              { value: "", label: "Site default" },
+              { value: "default", label: "Site default" },
               { value: "en", label: "English" },
               { value: "fr", label: "French" },
             ],
+            initial_value: "default",
           },
           { type: "text_input", action_id: "returnTo", label: "Return path", placeholder: "/thanks" },
         ],

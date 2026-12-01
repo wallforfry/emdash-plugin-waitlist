@@ -22,6 +22,19 @@ describe("formBlockProps", () => {
     });
   });
 
+  test("the site default choice leaves the form's default language", () =>
+    expect(formBlockProps(savedNode({ locale: "default" }))).toEqual({ anchor: "waitlist-k3y" }));
+
+  test("the block can be inserted untouched: its initial values are not all empty", () => {
+    const initial = (blocks[0]?.fields ?? []).flatMap((field) =>
+      "initial_value" in field && field.initial_value !== undefined && field.initial_value !== "" ? [field.initial_value] : [],
+    );
+    expect(initial).toEqual(["default"]);
+  });
+
+  test("a block saved with no locale renders with the default", () =>
+    expect(formBlockProps({ _type: "waitlistForm", _key: "k3y" })).toEqual({ anchor: "waitlist-k3y" }));
+
   test("empty fields leave the form's defaults", () =>
     expect(formBlockProps(savedNode({ locale: "", returnTo: "  " }))).toEqual({ anchor: "waitlist-k3y" }));
 
