@@ -10,6 +10,7 @@ const run = promisify(execFile);
 /** As long as Playwright waits for its own web servers. */
 export const LEGACY_STARTUP_TIMEOUT_MS = 120_000;
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+const LOOPBACK = "127.0.0.1";
 
 export type LegacyServerInput = Readonly<{
   port: number;
@@ -40,8 +41,11 @@ export const startLegacyServer = async ({ port, database, secretSeed, prepare }:
   prepare(database);
 
   const baseURL = `http://localhost:${port}`;
+  // In the CI container `localhost` resolves to ::1 for the server's listen and to 127.0.0.1 for Node's fetch,
+  // so the server is bound to one address and probed on that same one.
+  const probeURL = `http://${LOOPBACK}:${port}`;
   // Its own process group, so that stopping it also stops the `astro` process `pnpm exec` starts.
-  const server = spawn("pnpm", ["exec", "astro", "dev", "--ignore-lock", "--port", String(port)], {
+  const server = spawn("pnpm", ["exec", "astro", "dev", "--ignore-lock", "--host", LOOPBACK, "--port", String(port)], {
     cwd,
     env: { ...process.env, ...fixtureServerEnv({ port, database, secretSeed }) },
     detached: true,
@@ -55,12 +59,12 @@ export const startLegacyServer = async ({ port, database, secretSeed, prepare }:
   const stop = async (): Promise<void> => {
     if (server.pid !== undefined && server.exitCode === null) process.kill(-server.pid, "SIGTERM");
     await exited;
-    await expect.poll(() => responds(baseURL), { timeout: SHUTDOWN_TIMEOUT_MS }).toBe(false);
+    await expect.poll(() => responds(probeURL), { timeout: SHUTDOWN_TIMEOUT_MS }).toBe(false);
     await test.info().attach(`server ${port}`, { body: output.join(""), contentType: "text/plain" });
   };
 
   try {
-    await expect.poll(() => responds(baseURL), { timeout: LEGACY_STARTUP_TIMEOUT_MS }).toBe(true);
+    await expect.poll(() => responds(probeURL), { timeout: LEGACY_STARTUP_TIMEOUT_MS }).toBe(true);
     const setup = await request.newContext({ baseURL });
     const finished = await setup.get("/_emdash/api/setup/dev-bypass?redirect=/");
     await setup.dispose();
