@@ -273,3 +273,4 @@ Settled during the build, recorded in the plan ledger and visible in the code.
   options, move them by hand or through `settings-import`, move the Turnstile secret, optionally swap a coded
   form for the block, then remove `WAITLIST_SECRET`.
 - **The migration seed was removed in 0.3.0**: `WAITLIST_SECRET` is no longer read, and a 0.1 site passes through 0.2.x.
+- **The `settings-import` route was removed in 0.3.0**: a 0.1 site moves its options while on 0.2.x.

@@ -8,6 +8,8 @@
   first use. A 0.1 site must upgrade to 0.2.x first, which stores its 0.1 secret, before upgrading to 0.3: see
   [docs/migrating.md](docs/migrating.md#01-to-02).
 - With subscribers and no stored secret, the reason given names the backup to restore instead of the variable.
+- The private `settings-import` route is gone. A 0.1 site moves its options during the 0.2.x step, as the
+  [0.2.0 guide](https://github.com/wallforfry/emdash-plugin-waitlist/blob/v0.2.0/docs/migrating.md#01-to-02) describes.
 
 ## 0.2.0 (2026-12-01)
 
