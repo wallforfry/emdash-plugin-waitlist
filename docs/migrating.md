@@ -23,11 +23,14 @@ no admin field for it: the option is carried by backups and by `emdash site expo
 and otherwise lives in the `options` table. With the server stopped, on SQLite or PostgreSQL:
 
 ```sql
-INSERT INTO options (name, value) VALUES ('emdash:locale', '"fr"')
-ON CONFLICT (name) DO UPDATE SET value = excluded.value;
+INSERT INTO options (name, value, revision)
+VALUES ('emdash:locale', '"fr"', '00000000-0000-4000-8000-000000000000')
+ON CONFLICT (name) DO UPDATE SET value = excluded.value, revision = excluded.revision;
 ```
 
-The value is JSON, hence the inner quotes. EmDash also uses this option to pick the language of its own system
+The value is JSON, hence the inner quotes. EmDash gives the row a new random `revision` on every write, which
+its conditional writes compare against: replace the zero UUID with a fresh one, such as the output of
+`uuidgen`, so the update counts as a new revision, as EmDash's own writes do. EmDash also uses this option to pick the language of its own system
 emails, such as invitations and magic links.
 
 ### A site in several languages
