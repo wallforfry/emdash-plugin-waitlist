@@ -6,6 +6,7 @@ import { runMigrations } from "emdash/db";
 import { createDialect } from "emdash/db/sqlite";
 import { Kysely } from "kysely";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { randomSecret, signingSecret } from "../../src/plugin/secret.js";
 import { STORAGE, subscriberStore } from "../../src/plugin/storage.js";
 import {
   confirm,
@@ -145,5 +146,16 @@ describe("against EmDash plugin storage on SQLite", () => {
     await reporting.query({ where: { status: "confirmed" } });
     await reporting.get("absent");
     expect(dropped).toEqual(["broken", "broken", "broken"]);
+  });
+});
+
+describe("the signing secret on SQLite", () => {
+  test("two simultaneous first calls agree on one value", async () => {
+    const meta = new PluginStorageRepository(db, "waitlist", "meta", [...STORAGE.meta.indexes]);
+    const call = () =>
+      signingSecret({ meta, subscribersExist: async () => false, seed: undefined, random: randomSecret });
+    const [a, b] = await Promise.all([call(), call()]);
+    expect(a.ok && b.ok && a.secret === b.secret).toBe(true);
+    expect(await meta.get("secret")).toEqual({ value: a.ok ? a.secret : null });
   });
 });

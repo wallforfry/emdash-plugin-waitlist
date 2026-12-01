@@ -14,7 +14,7 @@ describe("createPlugin", () => {
     expect(plugin.id).toBe("waitlist");
     expect(plugin.version).toBe(pkg.version);
     expect(plugin.capabilities).toEqual(["email:send"]);
-    expect(Object.keys(plugin.storage)).toEqual(["subscribers"]);
+    expect(Object.keys(plugin.storage)).toEqual(["subscribers", "meta"]);
   });
 
   test("labels the admin page in the default locale", () =>

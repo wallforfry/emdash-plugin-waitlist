@@ -3,6 +3,7 @@ import type { PaginatedResult, Subscriber, SubscriberStore } from "../core/store
 
 export const STORAGE = {
   subscribers: { indexes: ["status", "createdAt", "confirmTokenHash", ["status", "createdAt"]] },
+  meta: { indexes: [] },
 } as const satisfies PluginStorageConfig;
 
 export const isSubscriber = (value: unknown): value is Subscriber =>

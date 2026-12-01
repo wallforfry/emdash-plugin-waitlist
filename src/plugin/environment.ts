@@ -1,4 +1,4 @@
-const MIN_SECRET_LENGTH = 32;
+import { MIN_SECRET_LENGTH } from "./secret.js";
 
 export type Environment = Readonly<
   { ok: true; secret: string; turnstileSecret: string | null } | { ok: false; reason: string }
