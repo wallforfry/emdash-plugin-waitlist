@@ -93,6 +93,11 @@ export const MESSAGE_KEYS = [
   "admin.secret.orphaned",
   "admin.secret.unreadable",
   "admin.secret.notStored",
+  "admin.texts.invalid.title",
+  "admin.texts.invalid.description",
+  "admin.texts.discard",
+  "admin.texts.discardConfirm",
+  "admin.texts.discarded",
   "admin.texts.label.form.emailLabel",
   "admin.texts.label.form.emailPlaceholder",
   "admin.texts.label.form.consent",
@@ -119,5 +124,5 @@ export const MESSAGE_KEYS = [
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
-/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}, {max}, {links}, {language}, {schedule}, {min}. */
+/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}, {max}, {links}, {language}, {schedule}, {min}, {key}. */
 export type Messages = Readonly<Record<MessageKey, string>>;

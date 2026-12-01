@@ -67,8 +67,10 @@ export type LoadedSettings = Readonly<{
   turnstileSecret: TurnstileSecret;
   /** The site name used while none is stored. */
   defaultSiteName: string;
-  /** The languages whose stored texts could not be read or were invalid, so must not be written over. */
+  /** The languages whose stored texts could not be read this time: a later request may read them. */
   unreadableTexts: readonly string[];
+  /** The languages whose stored texts were read but dropped as invalid: they stay so until discarded. */
+  invalidTexts: readonly string[];
 }>;
 
 export type SettingsContext = Readonly<Pick<PluginContext, "settings" | "site" | "log">>;
@@ -109,6 +111,7 @@ export const loadSettings = async (ctx: SettingsContext): Promise<LoadedSettings
     stored,
     turnstileSecret,
     defaultSiteName: defaultSiteName(site),
-    unreadableTexts: unreadableTextLocales([...unreadable, ...dropped]),
+    unreadableTexts: unreadableTextLocales(unreadable),
+    invalidTexts: unreadableTextLocales(dropped),
   };
 };

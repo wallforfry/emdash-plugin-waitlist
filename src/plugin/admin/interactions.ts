@@ -14,6 +14,7 @@ export const ACTION = {
   textsLocale: "texts.locale",
   textsSave: "texts.save",
   textsRestore: "texts.restore",
+  textsDiscard: "texts.discard",
   settingsSave: "settings.save",
   settingsRemoveSecret: "settings.removeSecret",
 } as const;
@@ -30,6 +31,7 @@ export type TextsInteraction = Readonly<
   | { tab: "texts"; type: "choose"; locale: string }
   | { tab: "texts"; type: "save"; locale: string; section: TextSection; values: Readonly<Record<string, unknown>> }
   | { tab: "texts"; type: "restore"; locale: string; section: TextSection }
+  | { tab: "texts"; type: "discard"; locale: string }
 >;
 
 export type SettingsInteraction = Readonly<
@@ -80,6 +82,7 @@ const subscribersAction = (actionId: unknown, value: unknown): Interaction => {
 const textsAction = (actionId: unknown, value: unknown): Interaction => {
   if (actionId === ACTION.textsLocale) return isLocaleTag(value) ? { tab: "texts", type: "choose", locale: value } : TEXTS;
   const locale = property(value, "locale");
+  if (actionId === ACTION.textsDiscard) return isLocaleTag(locale) ? { tab: "texts", type: "discard", locale } : TEXTS;
   const section = property(value, "section");
   return actionId === ACTION.textsRestore && isLocaleTag(locale) && isTextSection(section)
     ? { tab: "texts", type: "restore", locale, section }

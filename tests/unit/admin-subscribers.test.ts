@@ -38,6 +38,7 @@ const loadedOf = (settings: Settings, turnstileSecret: TurnstileSecret = { kind:
   turnstileSecret,
   defaultSiteName: "Acme",
   unreadableTexts: [],
+  invalidTexts: [],
 });
 
 const deps = (now = T0): AdminDeps => ({

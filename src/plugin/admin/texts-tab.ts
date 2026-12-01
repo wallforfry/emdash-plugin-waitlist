@@ -1,4 +1,5 @@
 import { sha256Hex } from "../../core/crypto.js";
+import { messagesKey } from "../../core/settings.js";
 import { bundledLocale, languageName, type BundledLocale, type SiteLanguages } from "../../core/locales.js";
 import {
   isVisitorMessageKey,
@@ -21,8 +22,8 @@ export type TextsView = Readonly<{
   overrides: MessageOverrides;
   /** The part acted on, opened when the tab renders afresh. */
   open?: TextSection;
-  /** Whether the stored texts of this language could not be read, so cannot be edited. */
-  unreadable: boolean;
+  /** Why the stored texts of this language cannot be edited: not read this time, or invalid until discarded. */
+  lock?: "unreadable" | "invalid";
   /** A fresh value after each save or restore, which remounts the part acted on with its stored values. */
   saved?: string;
 }>;
@@ -55,17 +56,41 @@ const localeSelect = (messages: Messages, { adminLocale, languages, locale }: Te
   ],
 });
 
-const unreadableBanner = (messages: Messages, { adminLocale, locale, unreadable }: TextsView) =>
-  unreadable
-    ? [
-        {
-          type: "banner",
-          variant: "error",
-          title: formatMessage(messages["admin.texts.unreadable.title"], { language: languageName(adminLocale, locale) }),
-          description: messages["admin.texts.unreadable.description"],
-        },
-      ]
-    : [];
+const discardButton = (messages: Messages, language: string, locale: string) => ({
+  type: "actions",
+  elements: [
+    {
+      type: "button",
+      action_id: ACTION.textsDiscard,
+      label: formatMessage(messages["admin.texts.discard"], { language }),
+      style: "danger",
+      value: { locale },
+      confirm: {
+        title: formatMessage(messages["admin.texts.discard"], { language }),
+        text: formatMessage(messages["admin.texts.discardConfirm"], { key: messagesKey(locale) }),
+        confirm: formatMessage(messages["admin.texts.discard"], { language }),
+        deny: messages["admin.cancel"],
+        style: "danger",
+      },
+    },
+  ],
+});
+
+/** Texts not read are only reported; invalid ones can be discarded, since no later read will make them valid. */
+const lockBanner = (messages: Messages, { adminLocale, locale, lock }: TextsView) => {
+  if (lock === undefined) return [];
+  const language = languageName(adminLocale, locale);
+  const values = { language, key: messagesKey(locale) };
+  return [
+    {
+      type: "banner",
+      variant: "error",
+      title: formatMessage(messages[`admin.texts.${lock}.title`], values),
+      description: formatMessage(messages[`admin.texts.${lock}.description`], values),
+    },
+    ...(lock === "invalid" ? [discardButton(messages, language, locale)] : []),
+  ];
+};
 
 const untranslatedBanner = (messages: Messages, { adminLocale, locale }: TextsView) =>
   bundledLocale(locale) === undefined
@@ -130,7 +155,7 @@ const sectionAccordion = (messages: Messages, view: TextsView, section: TextSect
 export const textsTab = (messages: Messages, view: TextsView) => [
   localeSelect(messages, view),
   { type: "context", text: messages["admin.texts.placeholders"] },
-  ...unreadableBanner(messages, view),
+  ...lockBanner(messages, view),
   ...untranslatedBanner(messages, view),
   ...TEXT_SECTIONS.map((section) => sectionAccordion(messages, view, section)),
 ];

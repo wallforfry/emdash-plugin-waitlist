@@ -289,33 +289,75 @@ describe("saving a part", () => {
   });
 });
 
-describe("a language whose stored texts cannot be read", () => {
-  test.each([
-    ["unreadable", async () => site.settings.fail("messages.fr")],
-    ["invalid", async () => site.settings.access.set("messages.fr", { "form.submit": "Hop", "email.body": "No links" })],
-  ])("when %s, says so and refuses a save and a restore, leaving the stored texts alone", async (_name, breakTexts) => {
-    await site.settings.access.set("messages.fr", { "form.submit": "Hop", "email.subject": "Sujet" });
-    await breakTexts();
+const REFUSED = { type: "error", message: "The stored texts for French could not be read; nothing was saved." };
+const discardOf = (response: unknown): Block | undefined =>
+  textsPanel(response)
+    .flatMap((block) => listOf(block["elements"]))
+    .find((element) => element["action_id"] === "texts.discard");
+const discard = (locale: string) => ({ type: "block_action", action_id: "texts.discard", value: { locale }, page: "/" });
+
+describe("a language whose stored texts could not be read", () => {
+  test("says so, naming the key, and refuses a save and a restore, with nothing to discard", async () => {
+    site.settings.fail("messages.fr");
     const page = await admin(choose("fr"));
     expect(bannersOf(page)).toEqual([
       {
         type: "banner",
         variant: "error",
         title: "The stored texts for French could not be read",
-        description: en["admin.texts.unreadable.description"],
+        description: expect.stringContaining("The messages.fr setting could not be read"),
       },
     ]);
-    const refused = { type: "error", message: "The stored texts for French could not be read; nothing was saved." };
-    expect(toastOf(await admin(submit(blockIdOf(page, SECTION.form), { "form.submit": "Allez" })))).toEqual(refused);
-    expect(toastOf(await admin(restore("fr", "form")))).toEqual(refused);
-    expect(await site.settings.access.get("messages.fr").catch(() => "unreadable, so untouched")).not.toEqual(
-      expect.objectContaining({ "form.submit": "Allez" }),
-    );
+    expect(discardOf(page)).toBeUndefined();
+    expect(toastOf(await admin(submit(blockIdOf(page, SECTION.form), { "form.submit": "Allez" })))).toEqual(REFUSED);
+    expect(toastOf(await admin(restore("fr", "form")))).toEqual(REFUSED);
+    expect(toastOf(await admin(discard("fr")))).toBeUndefined();
   });
 
   test("leaves the other languages editable", async () => {
     site.settings.fail("messages.fr");
     await saveIn("de", "form", { "form.submit": "Los" });
+    expect(await site.settings.access.get("messages.de")).toEqual({ "form.submit": "Los" });
+  });
+});
+
+describe("a language whose stored texts are invalid", () => {
+  const INVALID = { "form.submit": "Hop", "email.body": "No links" };
+  beforeEach(() => site.settings.access.set("messages.fr", INVALID));
+
+  test("says so, naming the key, refuses a save and a restore, and offers to discard them after a confirmation", async () => {
+    const page = await admin(choose("fr"));
+    expect(bannersOf(page)).toEqual([
+      {
+        type: "banner",
+        variant: "error",
+        title: "The stored texts for French are not valid",
+        description: expect.stringContaining("the messages.fr setting"),
+      },
+    ]);
+    expect(discardOf(page)).toMatchObject({
+      label: "Discard the stored texts of French",
+      value: { locale: "fr" },
+      confirm: { text: expect.stringContaining("messages.fr") },
+    });
+    expect(toastOf(await admin(submit(blockIdOf(page, SECTION.form), { "form.submit": "Allez" })))).toEqual(REFUSED);
+    expect(toastOf(await admin(restore("fr", "form")))).toEqual(REFUSED);
+    expect(await site.settings.access.get("messages.fr")).toEqual(INVALID);
+  });
+
+  test("once discarded, the key is gone and the language is editable again", async () => {
+    const discarded = await admin(discard("fr"));
+    expect(await site.settings.access.get("messages.fr")).toBeNull();
+    expect(toastOf(discarded)).toEqual({ type: "success", message: "Stored texts of French discarded." });
+    expect(bannersOf(discarded)).toEqual([]);
+    expect(valueOf(discarded, SECTION.form, "form.submit")).toBe(fr["form.submit"]);
+    await saveIn("fr", "form", { "form.submit": "Allez" });
+    expect(await site.settings.access.get("messages.fr")).toEqual({ "form.submit": "Allez" });
+  });
+
+  test("a discard of a language that is not invalid deletes nothing", async () => {
+    await site.settings.access.set("messages.de", { "form.submit": "Los" });
+    await admin(discard("de"));
     expect(await site.settings.access.get("messages.de")).toEqual({ "form.submit": "Los" });
   });
 });

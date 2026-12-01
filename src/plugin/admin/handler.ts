@@ -65,6 +65,7 @@ const textsPanel = (deps: AdminDeps, loaded: LoadedSettings, interaction: TextsI
       access: deps.access,
       settings: loaded.settings,
       unreadableTexts: loaded.unreadableTexts,
+      invalidTexts: loaded.invalidTexts,
       messages: deps.messages,
       adminLocale: deps.adminLocale,
     },

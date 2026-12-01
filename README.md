@@ -156,8 +156,11 @@ and **Restore the original texts** buttons:
   confirm, and without the second the message has no way out. Only the texts that differ from the original are
   stored, so a field left as it was follows the package's updates. An emptied field goes back to the original.
 - **Restore the original texts** brings every text of that part, in that language, back to the original.
-- When the stored texts of a language cannot be read, or are no longer valid, the tab says so and refuses to
-  save or restore any part of it, so they are not overwritten unseen. Visitors see the original texts meanwhile.
+- When the stored texts of a language cannot be read, or are no longer valid, the tab says so, naming their
+  `messages.<locale>` setting, and refuses to save or restore any part of it, so they are not overwritten unseen.
+  Visitors see the original texts meanwhile. Texts that could not be read may read again on the next request;
+  invalid ones never will, so the tab offers **Discard the stored texts**, after a confirmation, to delete them
+  and make the language editable again.
 
 Placeholders, written `{name}`:
 
