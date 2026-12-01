@@ -9,6 +9,9 @@ import { Kysely } from "kysely";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { loadPageSettings, turnstileSecretStored } from "../../src/astro/settings.js";
 import { PLUGIN_ID } from "../../src/core/links.js";
+import { createPlugin } from "../../src/plugin/index.js";
+import { createRoutes } from "../../src/plugin/routes.js";
+import { createSecretSource } from "../../src/plugin/secret.js";
 import { loadSettings, SETTINGS_SCHEMA } from "../../src/plugin/settings.js";
 import { fakeSite } from "../unit/fake-context.js";
 
@@ -94,5 +97,41 @@ describe("a Turnstile secret saved under an encryption key that is later lost", 
   test("the stored row is EmDash's encrypted envelope, not the secret", async () => {
     await saveTurnstile();
     expect(JSON.stringify(await options.get(`plugin:${PLUGIN_ID}:settings:turnstileSecretKey`))).not.toContain(SECRET);
+  });
+});
+
+describe("a Turnstile secret saved through the admin's Settings tab", () => {
+  /** What the Settings tab posts once the owner typed the secret; EmDash hands the route its own settings access. */
+  const saveFromSettingsTab = async (key: string | undefined) => {
+    const route = createRoutes({ basePath: "/waitlist" }, createSecretSource())["admin"];
+    if (route === undefined) throw new Error("no admin route");
+    const ctx = fakeSite().request({
+      type: "form_submit",
+      action_id: "settings.save",
+      block_id: "settings.form",
+      values: { turnstileSiteKey: "site-key", turnstileSecretKey: SECRET },
+      page: "/",
+    });
+    return route.handler({ ...ctx, settings: await settingsUnder(key) });
+  };
+
+  test("the plugin still declares the secret field that makes EmDash encrypt it", () =>
+    expect(createPlugin({}).admin.settingsSchema?.["turnstileSecretKey"]?.type).toBe("secret"));
+
+  test("is stored as EmDash's encrypted envelope, and read back under the same key", async () => {
+    const key = encryptionKey();
+    await saveFromSettingsTab(key);
+    const row = await options.get(`plugin:${PLUGIN_ID}:settings:turnstileSecretKey`);
+    expect(row).toMatchObject({ $emdash: "plugin-setting" });
+    expect(JSON.stringify(row)).not.toContain(SECRET);
+    expect((await pluginSide(key)).turnstileSecret).toEqual({ kind: "set", value: SECRET });
+    expect((await pageSide(key)).turnstile).toEqual({ siteKey: "site-key" });
+  });
+
+  test("without an encryption key, nothing is stored and the admin says why", async () => {
+    const response = await saveFromSettingsTab(undefined);
+    expect(await options.get(`plugin:${PLUGIN_ID}:settings:turnstileSecretKey`)).toBeNull();
+    expect(await options.get(`plugin:${PLUGIN_ID}:settings:turnstileSiteKey`)).toBeNull();
+    expect(response).toMatchObject({ toast: { type: "error", message: expect.stringContaining("EMDASH_ENCRYPTION_KEY") } });
   });
 });

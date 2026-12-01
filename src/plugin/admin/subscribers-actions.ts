@@ -5,7 +5,8 @@ import { formatMessage, type Messages } from "../../messages/index.js";
 import { EXPORT_LINK_TTL_MS } from "../policy.js";
 import type { SubscribersInteraction } from "./interactions.js";
 import type { Panel, Toast } from "./page.js";
-import { subscribersTab, type TurnstileState } from "./subscribers-tab.js";
+import { subscribersTab } from "./subscribers-tab.js";
+import type { TurnstileState } from "./turnstile-banners.js";
 
 export type SubscribersDeps = Readonly<{
   store: SubscriberStore;

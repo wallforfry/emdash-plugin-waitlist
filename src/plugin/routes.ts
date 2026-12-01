@@ -155,13 +155,13 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
     methods: ["POST"],
     request: { body: "json" },
     handler: async (ctx) => {
-      const { settings, turnstileSecret } = await loadSettings(ctx);
-      await ensurePurgeScheduled(ctx, settings.purgeSchedule);
+      const loaded = await loadSettings(ctx);
+      await ensurePurgeScheduled(ctx, loaded.settings.purgeSchedule);
       const locale = adminLocale(ctx.ui?.locale);
       return handleAdmin(
         {
-          settings,
-          turnstileSecret,
+          loaded,
+          reload: () => loadSettings(ctx),
           secret: await wiring.secrets.signing(ctx),
           store: storeOf(ctx),
           access: ctx.settings,

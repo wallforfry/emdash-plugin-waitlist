@@ -122,6 +122,9 @@ const readStored = (raw: RawSettings): StoredRead => {
   };
 };
 
+/** The name used when none is stored: EmDash's site title, else the host. */
+export const defaultSiteName = (site: Pick<SiteFacts, "name" | "host">): string => site.name.trim() || site.host;
+
 export type ReadResult = Readonly<{ settings: Settings; stored: StoredSettings; dropped: readonly string[] }>;
 
 /** Validates raw stored values field by field: an invalid one falls back to its default and is named in `dropped`. */
@@ -132,7 +135,7 @@ export const readSettings = (raw: RawSettings, site: SiteFacts): ReadResult => {
   const siteKey = stored.turnstileSiteKey;
   return {
     settings: {
-      siteName: stored.siteName ?? (site.name.trim() || site.host),
+      siteName: stored.siteName ?? defaultSiteName(site),
       locales: site.languages.locales,
       defaultLocale: site.languages.defaultLocale,
       messages: texts.messages,

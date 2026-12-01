@@ -1,6 +1,7 @@
 import type { Subscriber } from "../../core/store.js";
 import { formatMessage, type Messages } from "../../messages/index.js";
 import { ACTION } from "./interactions.js";
+import { turnstileBanners, type TurnstileState } from "./turnstile-banners.js";
 
 export type SubscribersView = Readonly<{
   counts: Readonly<{ confirmed: number; pending: number }>;
@@ -9,23 +10,6 @@ export type SubscribersView = Readonly<{
   downloadTtlMinutes: number;
   pendingTtlDays: number;
 }>;
-
-/** Why sign-ups need the owner's attention, shown on the Subscribers and Settings tabs alike. */
-export type TurnstileState = Readonly<{ withoutSecret: boolean; secretUnreadable: boolean }>;
-
-export const turnstileBanners = (messages: Messages, state: TurnstileState) => [
-  ...(state.secretUnreadable
-    ? [
-        {
-          type: "banner",
-          variant: "error",
-          title: messages["admin.signupsRefused"],
-          description: messages["admin.turnstileSecretUnreadable"],
-        },
-      ]
-    : []),
-  ...(state.withoutSecret ? [{ type: "banner", variant: "alert", description: messages["admin.turnstileWithoutSecret"] }] : []),
-];
 
 const deleteButton = (messages: Messages, id: string, email: string) => ({
   type: "button",

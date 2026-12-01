@@ -5,7 +5,9 @@ import { subscriberId, verifyExport } from "../../src/core/tokens.js";
 import { formatMessage, resolveMessages } from "../../src/messages/index.js";
 import { handleAdmin, type AdminDeps } from "../../src/plugin/admin/handler.js";
 import { readInteraction } from "../../src/plugin/admin/interactions.js";
+import type { Settings } from "../../src/core/settings.js";
 import { policyOf } from "../../src/plugin/policy.js";
+import type { LoadedSettings, TurnstileSecret } from "../../src/plugin/settings.js";
 import { memoryStore } from "./memory-store.js";
 import { settingsOf } from "./settings-fixture.js";
 
@@ -30,9 +32,16 @@ beforeEach(() => {
   store = memoryStore();
 });
 
+const loadedOf = (settings: Settings, turnstileSecret: TurnstileSecret = { kind: "unset" }): LoadedSettings => ({
+  settings,
+  stored: {},
+  turnstileSecret,
+  defaultSiteName: "Acme",
+});
+
 const deps = (now = T0): AdminDeps => ({
-  settings: SETTINGS,
-  turnstileSecret: { kind: "unset" },
+  loaded: loadedOf(SETTINGS),
+  reload: async () => loadedOf(SETTINGS),
   secret: { ok: true, secret: SECRET },
   store,
   access: { set: async () => undefined, delete: async () => false },
@@ -118,7 +127,7 @@ describe("handleAdmin", () => {
   });
 
   test("the Turnstile warning and the unavailable tab pass EmDash's Block Kit validation", async () => {
-    const warned = await handleAdmin({ ...deps(), settings: settingsOf({ turnstileSiteKey: "k" }) }, { type: "page_load", page: "/" });
+    const warned = await handleAdmin({ ...deps(), loaded: loadedOf(settingsOf({ turnstileSiteKey: "k" })) }, { type: "page_load", page: "/" });
     expect(blockOf(warned, "banner")).toEqual({
       type: "banner",
       variant: "alert",
@@ -138,7 +147,7 @@ describe("handleAdmin", () => {
 
   test("an undecryptable Turnstile secret shows an error banner that passes validation", async () => {
     const response = await handleAdmin(
-      { ...deps(), settings: settingsOf({ turnstileSiteKey: "k" }, true), turnstileSecret: { kind: "unreadable" } },
+      { ...deps(), loaded: loadedOf(settingsOf({ turnstileSiteKey: "k" }, true), { kind: "unreadable" }) },
       LOAD,
     );
     expect(blockOf(response, "banner")).toMatchObject({ variant: "error", title: MESSAGES["admin.signupsRefused"] });

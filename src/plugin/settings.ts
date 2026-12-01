@@ -3,6 +3,7 @@ import { siteLanguages, type SiteLanguages } from "../core/locales.js";
 import {
   DEFAULT_PENDING_TTL_DAYS,
   DEFAULT_PURGE_SCHEDULE,
+  defaultSiteName,
   PENDING_TTL_DAYS_RANGE,
   isUnset,
   readRawSettings,
@@ -59,7 +60,13 @@ export const TURNSTILE_SECRET_UNREADABLE =
 const UNSET: TurnstileSecret = { kind: "unset" };
 const UNREADABLE: TurnstileSecret = { kind: "unreadable" };
 
-export type LoadedSettings = Readonly<{ settings: Settings; stored: StoredSettings; turnstileSecret: TurnstileSecret }>;
+export type LoadedSettings = Readonly<{
+  settings: Settings;
+  stored: StoredSettings;
+  turnstileSecret: TurnstileSecret;
+  /** The site name used while none is stored. */
+  defaultSiteName: string;
+}>;
 
 export type SettingsContext = Readonly<Pick<PluginContext, "settings" | "site" | "log">>;
 
@@ -87,12 +94,12 @@ export const loadSettings = async (ctx: SettingsContext): Promise<LoadedSettings
     readTurnstileSecret(ctx),
   ]);
   if (unreadable.length > 0) ctx.log.warn(`Unreadable waitlist settings, defaults used: ${unreadable.join(", ")}`);
+  const site = { name: ctx.site.name, host: hostOf(ctx.site.url) };
   const { settings, stored, dropped } = readSettings(raw, {
-    name: ctx.site.name,
-    host: hostOf(ctx.site.url),
+    ...site,
     turnstileSecretSet: turnstileSecret.kind !== "unset",
     languages,
   });
   if (dropped.length > 0) ctx.log.warn(`Invalid waitlist settings, defaults used: ${dropped.join(", ")}`);
-  return { settings, stored, turnstileSecret };
+  return { settings, stored, turnstileSecret, defaultSiteName: defaultSiteName(site) };
 };

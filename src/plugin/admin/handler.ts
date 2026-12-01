@@ -1,20 +1,29 @@
-import type { Settings } from "../../core/settings.js";
+import type { SettingsAccess } from "emdash";
+import type { BundledLocale } from "../../core/locales.js";
 import type { SubscriberStore } from "../../core/store.js";
 import type { Messages } from "../../messages/index.js";
 import { policyOf } from "../policy.js";
 import type { SecretOutcome } from "../secret.js";
-import type { TurnstileSecret } from "../settings.js";
-import type { SettingsAccess } from "emdash";
-import type { BundledLocale } from "../../core/locales.js";
-import { readInteraction, type Interaction, type SubscribersInteraction, type TextsInteraction } from "./interactions.js";
-import { renderPage, type Panel } from "./page.js";
+import type { LoadedSettings } from "../settings.js";
+import {
+  readInteraction,
+  type Interaction,
+  type SettingsInteraction,
+  type SubscribersInteraction,
+  type TextsInteraction,
+} from "./interactions.js";
+import { renderPage, type Panel, type Toast } from "./page.js";
+import { performSettings } from "./settings-actions.js";
+import { settingsTab } from "./settings-tab.js";
 import { runSubscribers } from "./subscribers-actions.js";
-import { unavailableSubscribersTab, type TurnstileState } from "./subscribers-tab.js";
+import { unavailableSubscribersTab } from "./subscribers-tab.js";
 import { runTexts } from "./texts-actions.js";
+import type { TurnstileState } from "./turnstile-banners.js";
 
 export type AdminDeps = Readonly<{
-  settings: Settings;
-  turnstileSecret: TurnstileSecret;
+  loaded: LoadedSettings;
+  /** Reads the settings again, once the Settings tab has written them. */
+  reload: () => Promise<LoadedSettings>;
   /** The signing secret, which the Subscribers tab needs and the others do not. */
   secret: SecretOutcome;
   store: SubscriberStore;
@@ -28,19 +37,19 @@ export type AdminDeps = Readonly<{
   downloadEndpoint: string;
 }>;
 
-const turnstileState = ({ settings, turnstileSecret }: AdminDeps): TurnstileState => ({
+const turnstileState = ({ settings, turnstileSecret }: LoadedSettings): TurnstileState => ({
   withoutSecret: settings.turnstileSiteKeyWithoutSecret,
   secretUnreadable: turnstileSecret.kind === "unreadable" && settings.turnstile !== false,
 });
 
-const subscribersPanel = async (deps: AdminDeps, interaction: SubscribersInteraction): Promise<Panel> => {
+const subscribersPanel = async (deps: AdminDeps, loaded: LoadedSettings, interaction: SubscribersInteraction): Promise<Panel> => {
   if (!deps.secret.ok) return { blocks: unavailableSubscribersTab(deps.messages, deps.secret.reason) };
   return runSubscribers(
     {
       store: deps.store,
-      policy: policyOf(deps.settings, deps.secret.secret),
-      pendingTtlDays: deps.settings.pendingTtlDays,
-      turnstile: turnstileState(deps),
+      policy: policyOf(loaded.settings, deps.secret.secret),
+      pendingTtlDays: loaded.settings.pendingTtlDays,
+      turnstile: turnstileState(loaded),
       messages: deps.messages,
       now: deps.now,
       downloadEndpoint: deps.downloadEndpoint,
@@ -49,30 +58,42 @@ const subscribersPanel = async (deps: AdminDeps, interaction: SubscribersInterac
   );
 };
 
+const textsPanel = (deps: AdminDeps, loaded: LoadedSettings, interaction: TextsInteraction): Promise<Panel> =>
+  runTexts({ access: deps.access, settings: loaded.settings, messages: deps.messages, adminLocale: deps.adminLocale }, interaction);
+
+const settingsPanel = (deps: AdminDeps, loaded: LoadedSettings): readonly object[] =>
+  settingsTab(deps.messages, {
+    stored: loaded.stored,
+    defaultSiteName: loaded.defaultSiteName,
+    secretStored: loaded.turnstileSecret.kind !== "unset",
+    turnstile: turnstileState(loaded),
+  });
+
+type Settled = Readonly<{ loaded: LoadedSettings; toast?: Toast }>;
+
+/** The Settings tab writes before anything renders, so every tab shows the settings as saved. */
+const settle = async (deps: AdminDeps, interaction: SettingsInteraction): Promise<Settled> => {
+  const { written, toast } = await performSettings({ access: deps.access, loaded: deps.loaded, messages: deps.messages }, interaction);
+  return { loaded: written ? await deps.reload() : deps.loaded, ...(toast === undefined ? {} : { toast }) };
+};
+
 const SUBSCRIBERS: SubscribersInteraction = { tab: "subscribers", type: "load" };
 const TEXTS: TextsInteraction = { tab: "texts", type: "load" };
 
-const textsPanel = (deps: AdminDeps, interaction: TextsInteraction): Promise<Panel> =>
-  runTexts({ access: deps.access, settings: deps.settings, messages: deps.messages, adminLocale: deps.adminLocale }, interaction);
-
 /** Only the tab acted on runs its action; the others render as they stand. */
 const panels = async (deps: AdminDeps, interaction: Interaction) => {
+  const settled = interaction.tab === "settings" ? await settle(deps, interaction) : { loaded: deps.loaded };
   const [subscribers, texts] = await Promise.all([
-    subscribersPanel(deps, interaction.tab === "subscribers" ? interaction : SUBSCRIBERS),
-    textsPanel(deps, interaction.tab === "texts" ? interaction : TEXTS),
+    subscribersPanel(deps, settled.loaded, interaction.tab === "subscribers" ? interaction : SUBSCRIBERS),
+    textsPanel(deps, settled.loaded, interaction.tab === "texts" ? interaction : TEXTS),
   ]);
-  const acted = interaction.tab === "subscribers" ? subscribers : texts;
-  return { panels: { subscribers: subscribers.blocks, texts: texts.blocks }, toast: acted.toast };
+  const toast = { subscribers: subscribers.toast, texts: texts.toast, settings: settled.toast }[interaction.tab];
+  const rendered = { subscribers: subscribers.blocks, texts: texts.blocks, settings: settingsPanel(deps, settled.loaded) };
+  return { panels: rendered, ...(toast === undefined ? {} : { toast }) };
 };
 
 /** Runs the requested action on its tab, then renders the whole page, opened on that tab. */
 export const handleAdmin = async (deps: AdminDeps, input: unknown) => {
   const interaction = readInteraction(input);
-  const { panels: rendered, toast } = await panels(deps, interaction);
-  return renderPage({
-    messages: deps.messages,
-    tab: interaction.tab,
-    panels: rendered,
-    ...(toast === undefined ? {} : { toast }),
-  });
+  return renderPage({ messages: deps.messages, tab: interaction.tab, ...(await panels(deps, interaction)) });
 };

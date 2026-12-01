@@ -92,7 +92,7 @@ const saveIn = async (locale: string, section: keyof typeof SECTION, changes: Re
 describe("the Texts tab", () => {
   test("is the second tab, and the page passes EmDash's Block Kit validation", async () => {
     const page = await admin(LOAD);
-    expect(listOf(field(tabsOf(page), "panels")).map((panel) => panel["label"])).toEqual(["Subscribers", "Texts"]);
+    expect(listOf(field(tabsOf(page), "panels")).map((panel) => panel["label"])).toEqual(["Subscribers", "Texts", "Settings"]);
     expect(validateBlockResponse(page, {}).errors).toEqual([]);
   });
 

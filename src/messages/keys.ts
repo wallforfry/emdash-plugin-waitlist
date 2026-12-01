@@ -69,6 +69,24 @@ export const MESSAGE_KEYS = [
   "admin.texts.reason.notText",
   "admin.texts.reason.tooLong",
   "admin.texts.reason.missingLinks",
+  "admin.tab.settings",
+  "admin.settings.siteName",
+  "admin.settings.replyTo",
+  "admin.settings.pendingTtlDays",
+  "admin.settings.purgeSchedule",
+  "admin.settings.turnstileSiteKey",
+  "admin.settings.turnstileSecretKey",
+  "admin.settings.hint",
+  "admin.settings.save",
+  "admin.settings.saved",
+  "admin.settings.removeSecret",
+  "admin.settings.removeSecretConfirm",
+  "admin.settings.secretRemoved",
+  "admin.settings.encryptionMissing",
+  "admin.settings.reason.replyTo",
+  "admin.settings.reason.pendingTtlDays",
+  "admin.settings.reason.purgeSchedule",
+  "admin.settings.reason.invalid",
   "admin.texts.label.form.emailLabel",
   "admin.texts.label.form.emailPlaceholder",
   "admin.texts.label.form.consent",
@@ -95,5 +113,5 @@ export const MESSAGE_KEYS = [
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
-/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}, {max}, {links}, {language}. */
+/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}, {max}, {links}, {language}, {schedule}, {min}. */
 export type Messages = Readonly<Record<MessageKey, string>>;

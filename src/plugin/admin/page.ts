@@ -13,6 +13,7 @@ export const adminMessages = (locale: BundledLocale): Messages => bundledMessage
 const TAB_LABEL = {
   subscribers: "admin.tab.subscribers",
   texts: "admin.tab.texts",
+  settings: "admin.tab.settings",
 } as const satisfies Readonly<Record<Tab, keyof Messages>>;
 
 export type PageView = Readonly<{
