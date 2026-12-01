@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MovedOptionKey } from "./core/settings-import.js";
 import { safeReturnPath } from "./core/subscribe-form.js";
 
 /** URL-safe segments only, none made of dots alone, so the path is used verbatim in a Location header. */
@@ -25,7 +26,7 @@ export type BuildOptions = Readonly<{ basePath: string; stylesheet?: string }>;
 const SETTINGS = "Settings";
 
 /** The 0.1 options that now live in the admin, with the admin page that replaces each. */
-const MOVED = {
+const MOVED: Readonly<Record<MovedOptionKey, Readonly<{ page: string; hint: string }>>> = {
   siteName: { page: SETTINGS, hint: "" },
   locales: { page: SETTINGS, hint: "" },
   defaultLocale: { page: SETTINGS, hint: ": the first of locales is the default" },
@@ -34,13 +35,11 @@ const MOVED = {
   turnstile: { page: SETTINGS, hint: ": turnstileSiteKey and turnstileSecretKey" },
   replyTo: { page: SETTINGS, hint: "" },
   purgeSchedule: { page: SETTINGS, hint: "" },
-} as const;
+};
 
-type MovedKey = keyof typeof MOVED;
+const isMovedKey = (key: string): key is MovedOptionKey => Object.hasOwn(MOVED, key);
 
-const isMovedKey = (key: string): key is MovedKey => Object.hasOwn(MOVED, key);
-
-const movedLine = (key: MovedKey): string =>
+const movedLine = (key: MovedOptionKey): string =>
   `${key} moved to the EmDash admin (Plugins > Waiting list > ${MOVED[key].page})${MOVED[key].hint}`;
 
 const formatIssue = (issue: z.core.$ZodIssue): string =>

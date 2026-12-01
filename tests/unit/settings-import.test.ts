@@ -179,6 +179,26 @@ describe("settings-import", () => {
     });
   });
 
+  test("lists unknown top-level keys as dropped, the integration's own options included", async () => {
+    const result = await importSettings({ siteName: "Acme", basePath: "/list", stylesheet: "/w.css", colour: "red" });
+    expect(result).toEqual({ written: ["siteName"], skipped: [], dropped: ["basePath", "stylesheet", "colour"] });
+  });
+
+  test("drops no top-level key of a full 0.1 options object", async () => {
+    const result = await importSettings({
+      siteName: "Acme",
+      locales: ["en", "fr"],
+      defaultLocale: "fr",
+      messages: {},
+      pendingTtlDays: 3,
+      turnstile: false,
+      replyTo: "hi@acme.test",
+      purgeSchedule: "0 4 * * *",
+      turnstileSecretKey: "s3cret",
+    });
+    expect(result).toMatchObject({ dropped: [] });
+  });
+
   test("refuses a body that is not an object", async () => {
     await expect(importSettings([1])).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });
     await expect(importSettings("x")).rejects.toMatchObject({ code: "VALIDATION_ERROR", status: 400 });

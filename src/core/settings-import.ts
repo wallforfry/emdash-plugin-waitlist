@@ -18,6 +18,21 @@ export type Proposal = Readonly<{ key: string; ok: true; value: unknown } | { ke
 
 export type ImportPlan = Readonly<{ proposals: readonly Proposal[]; dropped: readonly string[] }>;
 
+/** The 0.1 `waitlist()` options that moved to the admin settings. */
+export const MOVED_OPTION_KEYS = [
+  "siteName",
+  "locales",
+  "defaultLocale",
+  "messages",
+  "pendingTtlDays",
+  "turnstile",
+  "replyTo",
+  "purgeSchedule",
+] as const;
+export type MovedOptionKey = (typeof MOVED_OPTION_KEYS)[number];
+
+const IMPORTED_KEYS: readonly string[] = [...MOVED_OPTION_KEYS, "turnstileSecretKey"];
+
 const isLocale = (value: string): value is Locale => LOCALES.some((locale) => locale === value);
 
 const accept = (key: string, value: unknown): readonly Proposal[] => [{ key, ok: true, value }];
@@ -75,7 +90,10 @@ const planTexts = (messages: unknown): ImportPlan => {
   };
 };
 
-/** Validates the 0.1 `WaitlistOptions` against the rules `readSettings` applies, and names what would be stored. */
+/**
+ * Validates the 0.1 `WaitlistOptions` against the rules `readSettings` applies, and names what would be stored. Any
+ * other top-level key is dropped, `basePath` and `stylesheet` included: they stay `waitlist()` options.
+ */
 export const planImport = (options: Readonly<Record<string, unknown>>): ImportPlan => {
   const texts = planTexts(options.messages);
   return {
@@ -89,6 +107,6 @@ export const planImport = (options: Readonly<Record<string, unknown>>): ImportPl
       ...propose("turnstileSecretKey", options.turnstileSecretKey, turnstileSecretKeySchema),
       ...texts.proposals,
     ],
-    dropped: texts.dropped,
+    dropped: [...Object.keys(options).filter((key) => !IMPORTED_KEYS.includes(key)), ...texts.dropped],
   };
 };

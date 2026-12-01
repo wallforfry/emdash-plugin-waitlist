@@ -122,6 +122,8 @@ The answer lists what was written, what was skipped and why, and what was droppe
 - `locales` and `defaultLocale` become one Languages setting, with the default language first: `fr,en` above.
 - `admin.*` text overrides are dropped and listed in `dropped`: the admin pages are no longer editable. So is a
   text key the package does not know, and a `messages` entry for a language the package does not ship.
+- Any other top-level key is listed in `dropped`, `basePath` and `stylesheet` included: they stay options of
+  `waitlist()`, so leave them in the call from step 2.
 - A body that is not a JSON object gives a 400.
 - The route also accepts `turnstileSecretKey`. Step 4 enters it in the admin instead, so the secret stays out of
   shell history and JSON files.
