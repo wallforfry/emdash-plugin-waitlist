@@ -30,8 +30,8 @@ on a copy of the database.
 > **Warning: pending sign-ups and the purge.** Until `pendingTtlDays` is set in the admin, the purge uses the
 > default of 7 days. On a 0.1 site with a longer delay, the next purge, at 03:17 every night by default, deletes
 > the pending sign-ups older than 7 days, and their confirmation links stop working. Confirmed subscribers are
-> never touched. A custom `purgeSchedule` likewise falls back to the default `17 3 * * *` until it is set: the
-> next sign-up or admin visit reschedules the purge to it. Such a site must do step 3, either the import or
+> never touched. A custom `purgeSchedule` likewise falls back to the default `17 3 * * *` until it is set, so
+> the purge may run at 03:17 even if the 0.1 site ran it at another time. Such a site must do step 3, either the import or
 > setting `pendingTtlDays` and `purgeSchedule` by hand, right after the first start and before the next purge.
 
 ### Step 1: upgrade, and keep `WAITLIST_SECRET` until the secret is stored
