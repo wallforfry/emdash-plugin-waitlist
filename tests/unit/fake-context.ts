@@ -28,7 +28,7 @@ const rangeOnly = (where: NonNullable<Parameters<StorageCollection["query"]>[0]>
     }),
   );
 
-const subscriberCollection =(store: ReturnType<typeof memoryStore>): StorageCollection => ({
+const subscriberCollection = (store: ReturnType<typeof memoryStore>): StorageCollection => ({
   ...UNSUPPORTED_BATCH,
   get: store.get,
   getVersioned: store.getVersioned,
