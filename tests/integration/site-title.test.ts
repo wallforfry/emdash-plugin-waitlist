@@ -36,7 +36,7 @@ const pluginSideName = async (title: string) => {
 };
 
 const pageSideName = async () =>
-  (await loadPageSettings(async () => undefined, { name: await siteTitleFrom(options), host: "acme.test" })).siteName;
+  (await loadPageSettings(async () => undefined, { name: await siteTitleFrom(options), host: "acme.test", turnstileSecretSet: false })).siteName;
 
 describe("the default site name, read from EmDash's options table", () => {
   test("only the setup wizard's title is set: both sides use it", async () => {

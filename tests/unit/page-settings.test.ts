@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { loadPageSettings } from "../../src/astro/settings.js";
+import { loadPageSettings, turnstileSecretStored } from "../../src/astro/settings.js";
 
-const SITE = { name: "Acme", host: "acme.test" };
+const SITE = { name: "Acme", host: "acme.test", turnstileSecretSet: false };
 
 const reader =
   (values: Readonly<Record<string, unknown>>, failing: readonly string[] = []) =>
@@ -11,16 +11,16 @@ const reader =
   };
 
 describe("loadPageSettings", () => {
-  test("an undecryptable Turnstile secret still counts as set, so the widget shows", async () =>
-    expect((await loadPageSettings(reader({ turnstileSiteKey: "k" }, ["turnstileSecretKey"]), SITE)).turnstile).toEqual({
+  test("never reads the Turnstile secret key", async () => {
+    const asked: string[] = [];
+    await loadPageSettings(async (key) => void asked.push(key), SITE);
+    expect(asked).not.toContain("turnstileSecretKey");
+  });
+
+  test("a site key with a stored secret turns Turnstile on", async () =>
+    expect((await loadPageSettings(reader({ turnstileSiteKey: "k" }), { ...SITE, turnstileSecretSet: true })).turnstile).toEqual({
       siteKey: "k",
     }));
-
-  test("the Turnstile secret value never reaches the result", async () => {
-    const settings = await loadPageSettings(reader({ turnstileSiteKey: "k", turnstileSecretKey: "secret-value" }), SITE);
-    expect(settings.turnstile).toEqual({ siteKey: "k" });
-    expect(JSON.stringify(settings)).not.toContain("secret-value");
-  });
 
   test("a site key without a secret leaves Turnstile off", async () => {
     const settings = await loadPageSettings(reader({ turnstileSiteKey: "k" }), SITE);
@@ -41,7 +41,7 @@ describe("loadPageSettings", () => {
     }));
 
   test("a site without a title is named after its host", async () =>
-    expect((await loadPageSettings(reader({}), { name: "", host: "acme.test" })).siteName).toBe("acme.test"));
+    expect((await loadPageSettings(reader({}), { ...SITE, name: "" })).siteName).toBe("acme.test"));
 
   test("stored values and texts reach the result", async () => {
     const settings = await loadPageSettings(
@@ -54,4 +54,19 @@ describe("loadPageSettings", () => {
 
   test("a key that cannot be read falls back to its default", async () =>
     expect((await loadPageSettings(reader({ siteName: "Zephyr" }, ["siteName"]), SITE)).siteName).toBe("Acme"));
+});
+
+describe("turnstileSecretStored", () => {
+  const options = (row: unknown) => ({
+    get: async (name: string) => (name === "plugin:waitlist:settings:turnstileSecretKey" ? row : null),
+    getMany: async () => new Map<string, unknown>(),
+  });
+
+  test("an encrypted envelope counts as set, without being decrypted", async () =>
+    expect(await turnstileSecretStored(options({ $emdash: "plugin-setting", v: 1, kid: "0", iv: "a", ciphertext: "b" }))).toBe(
+      true,
+    ));
+
+  test.each([null, ""])("a row holding %j counts as unset", async (row) =>
+    expect(await turnstileSecretStored(options(row))).toBe(false));
 });
