@@ -11,7 +11,11 @@ describe("validateTexts", () => {
   });
   test("refuses an admin key", () => expect(validateTexts({ "admin.title": "x" })).toMatchObject({ ok: false, field: "admin.title" }));
   test("refuses a value of 5001 characters and accepts 5000", () => {
-    expect(validateTexts({ "form.submit": "x".repeat(5001) })).toMatchObject({ ok: false, field: "form.submit" });
+    expect(validateTexts({ "form.submit": "x".repeat(5001) })).toEqual({
+      ok: false,
+      field: "form.submit",
+      reason: "must be at most 5000 characters",
+    });
     expect(validateTexts({ "form.submit": "x".repeat(5000) }).ok).toBe(true);
   });
   test("refuses an email.body missing a link and names the field", () => {

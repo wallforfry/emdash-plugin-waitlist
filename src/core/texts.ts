@@ -20,7 +20,7 @@ const MAIL_LINKS = ["{confirmUrl}", "{unsubscribeUrl}"] as const;
 export const isVisitorMessageKey = (key: string): key is VisitorMessageKey =>
   VISITOR_MESSAGE_KEYS.some((visitorKey) => visitorKey === key);
 
-const textsSchema = z.partialRecord(z.enum(VISITOR_MESSAGE_KEYS), z.string().max(MAX_TEXT_LENGTH)).superRefine((texts, ctx) => {
+const textsSchema = z.partialRecord(z.enum(VISITOR_MESSAGE_KEYS), z.string().max(MAX_TEXT_LENGTH, `must be at most ${MAX_TEXT_LENGTH} characters`)).superRefine((texts, ctx) => {
   const body = texts["email.body"];
   const missing = body === undefined || body === "" ? [] : MAIL_LINKS.filter((link) => !body.includes(link));
   if (missing.length > 0) {

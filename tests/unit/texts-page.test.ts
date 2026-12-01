@@ -163,7 +163,7 @@ describe("saving texts", () => {
     const page = await admin(LOAD);
     const refused = await admin(formSubmit(formBlockId(page), { "done.back": "x".repeat(MAX_TEXT_LENGTH + 1) }));
     expect(await site.settings.access.get("messages.en")).toBeNull();
-    expect(String(property(property(refused, "toast"), "message"))).toContain("done.back");
+    expect(property(property(refused, "toast"), "message")).toBe("Nothing saved: done.back must be at most 5000 characters.");
   });
 
   test("writes nothing for a language the site stopped offering", async () => {
