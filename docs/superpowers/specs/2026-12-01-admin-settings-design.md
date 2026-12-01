@@ -1,6 +1,7 @@
 # emdash-plugin-waitlist: settings in the EmDash admin
 
-Status: approach A chosen by the owner on 2026-12-01. Calls marked *(builder call)* were settled after the builder check.
+Status: implemented on branch `feat/admin-settings` for 0.2.0, with the deviations listed at the end. Approach A
+chosen by the owner on 2026-12-01. Calls marked *(builder call)* were settled after the builder check.
 
 ## Intent
 
@@ -237,3 +238,37 @@ purge delay or Turnstile.
   `@emdash-cms/blocks`.
 - Whether `readSettings` logs through `ctx.log` or returns its drops for the caller to log.
 - The exact error wording for rejected 0.1 options.
+
+## Deviations from this design
+
+Settled during the build, recorded in the plan ledger and visible in the code.
+
+- **The block's site default is the value `default`, not an empty string.** The 1.6 admin refuses to insert a
+  plugin block whose field values are all empty, so the Language select starts on `default`, which
+  `formBlockProps` maps back to the form's default language. Blocks saved with `""` or no locale still render.
+  The value must stay stable, since saved content holds it (`src/core/form-block.ts`).
+- **Anchors come from an `anchor` prop, not a counter.** The block passes `waitlist-<_key>`, and code passes
+  `anchor` to `<WaitlistForm>`. A form without one keeps `#waitlist` and the 0.1 behaviour, including a custom
+  `returnTo` kept as written. A form with its own anchor and a `returnTo` without a fragment gets `#<anchor>`
+  appended, so the visitor lands on the instance submitted (`src/astro/form-model.ts`).
+- **The form posts its anchor in a hidden `wl_form` field**, and the redirect carries it back as a `wl_form`
+  query parameter, so feedback shows only on the instance that was submitted. A return path on another page
+  therefore shows no feedback there (`src/core/feedback.ts`, `src/core/subscribe-form.ts`).
+- **An unreadable Turnstile secret refuses sign-ups only while a site key is set.** Without a site key there is
+  no widget and nothing to verify. The subscribers page shows the reason in an error banner, so the owner sees
+  the cause and can recover by entering the secret again or clearing the site key (`src/plugin/subscribe-handler.ts`,
+  `src/plugin/admin-page.ts`). The secret is a union of set, unset and unreadable, so every caller must handle the
+  third case.
+- **`settings-import` reports skipped keys with a reason**: `{ written, skipped: [{ key, reason }], dropped }`.
+  The reasons are `already set`, `cannot be read, left untouched`, the validation message of an invalid value,
+  and the error of a write EmDash refuses. A refused write is reported instead of failing the whole import,
+  since the other keys are written concurrently. The route also accepts `turnstileSecretKey`
+  (`src/plugin/settings-import.ts`, `src/core/settings-import.ts`).
+- **The Astro side reads the site title from `site:title`, then `emdash:site_title`**, the pair and order EmDash
+  uses for `ctx.site.name`. `getSiteSetting("title")` reads only the first, which the setup wizard never writes,
+  so the pages named the host where the plugin named the setup title (`src/astro/settings.ts`).
+- **`Settings` and `BuildOptions` replace `ResolvedOptions`** instead of keeping its shape: the handlers and page
+  models take the runtime settings and the build options apart.
+- **The migration in `docs/migrating.md` has six steps**: upgrade keeping `WAITLIST_SECRET`, remove the moved
+  options, move them by hand or through `settings-import`, move the Turnstile secret, optionally swap a coded
+  form for the block, then remove `WAITLIST_SECRET`.

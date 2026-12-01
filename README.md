@@ -1,8 +1,12 @@
 # emdash-plugin-waitlist
 
 A double opt-in waiting list for [EmDash](https://emdashcms.com) sites. It ships as one package: an Astro
-integration, a native EmDash plugin, a sign-up form component, the confirmation and unsubscribe pages, and
-an admin page.
+integration, a native EmDash plugin, a form block for the editor, a sign-up form component, the confirmation and
+unsubscribe pages, and admin pages.
+
+You install it once in `astro.config.mjs`. Everything after that happens in the EmDash admin, the way a
+WordPress plugin is set up: the site name, the languages, the texts, Turnstile, and an editor places the form
+in any page from the rich-text editor.
 
 A visitor enters an address and ticks a consent box. The plugin sends a confirmation e-mail, and the address
 joins the list only when the visitor opens the link and confirms.
@@ -13,6 +17,8 @@ joins the list only when the visitor opens the link and confirms.
 - Every e-mail carries an unsubscribe link, and so does every row of the CSV export.
 - Unconfirmed sign-ups are deleted after a delay you choose.
 - The form answers the same way whether or not an address is already on the list.
+
+Upgrading from 0.1? See [docs/migrating.md](docs/migrating.md#01-to-02).
 
 ## Requirements
 
@@ -29,9 +35,12 @@ pnpm astro add emdash-plugin-waitlist
 pnpm add zod   # peer dependency, if your package manager does not install it
 ```
 
-`astro add` inserts a bare `waitlist()` call into `astro.config.mjs`. That call throws, because `siteName`
-is required: replace it with the configuration below. This is a complete `astro.config.mjs` for a Node
-server. `emdash()` and the waitlist integration must both be present, in either order.
+Or install it by hand with `pnpm add emdash-plugin-waitlist zod` and add the integration yourself.
+
+`astro add` inserts a `waitlist()` call into the integrations of `astro.config.mjs`. The plugin half of the
+package must also be handed to EmDash: keep the integration in a variable and pass its `plugin` to
+`emdash({ plugins })`. This is a complete `astro.config.mjs` for a Node server. `emdash()` and the waitlist
+integration must both be present, in either order.
 
 ```js
 import node from "@astrojs/node";
@@ -41,7 +50,7 @@ import emdash, { local } from "emdash/astro";
 import { sqlite } from "emdash/db";
 import waitlist from "emdash-plugin-waitlist";
 
-const list = waitlist({ siteName: "My site" });
+const list = waitlist();
 
 export default defineConfig({
   output: "server",
@@ -62,24 +71,158 @@ Database, storage and adapter are EmDash's own choices: see the EmDash documenta
 `list.plugin` must be passed to `emdash({ plugins })`; the build fails with an error naming that line until it
 is.
 
+`waitlist()` takes two options, both optional. They shape the build, so they stay in code. Unknown options are
+rejected, and every invalid field is listed in one error.
+
+| Option | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `basePath` | `string` | `"/waitlist"` | Where the pages are mounted. Slash-separated segments of letters, digits and `. _ ~ -`, no trailing slash, no segment made of dots only. |
+| `stylesheet` | `string` | none | Same-origin absolute path of a stylesheet the pages load, such as `/waitlist.css`. |
+
+```js
+const list = waitlist({ basePath: "/list", stylesheet: "/waitlist.css" });
+```
+
+Every other setting lives in the EmDash admin, under **Plugins > Waiting list**: the [Settings](#settings) form,
+the [Texts](#texts) page and the [subscribers page](#subscribers-page). A 0.1 option passed to `waitlist()`
+fails the build with a line naming the admin page that replaces it.
+
+## Settings
+
+The settings form of **Plugins > Waiting list** holds every setting that does not shape the build. Nothing is
+filled in on a fresh install, and each field's description states the default that applies while it is empty.
+The form, the pages and the plugin read the settings on every request, so a saved change shows on the next page
+view, with no restart and no rebuild.
+
+| Key | Admin label | Default | Notes |
+| --- | --- | --- | --- |
+| `siteName` | Site name | the EmDash site title, then the host name | Named in the consent text, the e-mail and the pages. The site title is the General settings title, or else the title given in the EmDash setup wizard. |
+| `locales` | Languages | English | English, French, English and French, or French and English. The first one is the default language, used when a form or a link names a language the site does not offer. |
+| `replyTo` | Reply-to address | none | Reply-To of the confirmation e-mail. |
+| `pendingTtlDays` | Days before an unconfirmed sign-up is purged | `7` | Integer from 1 to 90. Also how long a confirmation link is valid. |
+| `purgeSchedule` | Purge schedule | `17 3 * * *` | Five-field cron expression of the purge of expired pending sign-ups. A changed schedule applies at the next sign-up or admin page visit. |
+| `turnstileSiteKey` | Turnstile site key | empty | Site key of a Cloudflare Turnstile widget. |
+| `turnstileSecretKey` | Turnstile secret key | empty | Secret key of the same widget. Saving it needs `EMDASH_ENCRYPTION_KEY`: see [Environment variables](#environment-variables). |
+
+A stored value that fails validation is ignored: the default applies and the plugin logs a warning naming the
+key.
+
+**Turnstile** is on when both keys are set. With a site key and no secret key, it stays off and the subscribers
+page shows a warning. EmDash stores the secret key encrypted and never sends it back to the admin or to the
+browser: the form only learns whether one is set.
+
+## Texts
+
+The **Texts** page, under **Plugins > Waiting list**, edits what visitors read, one language at a time: the form,
+the confirmation e-mail, and the confirm, unsubscribe and done pages. Pick a language at the top, among those
+the site offers. Each field shows the bundled text greyed out, and an empty field keeps it.
+
+- **Save** checks the whole language first. A value longer than 5000 characters, or an e-mail body without
+  `{confirmUrl}` or `{unsubscribeUrl}`, saves nothing and names the field. Without the first link nobody can
+  confirm, and without the second the message has no way out.
+- **Reset this language** brings every text of that language back to the bundled one.
+
+Placeholders, written `{name}`:
+
+- `{siteName}`: form, e-mail and page texts, filled from the Site name setting.
+- `{days}`: the e-mail body, the value of `pendingTtlDays`.
+- `{confirmUrl}` and `{unsubscribeUrl}`: the e-mail body only.
+
+An unknown placeholder is left as written. Two languages ship, English and French. The admin pages themselves
+are not editable: they are shown in the site's default language, and their menu labels are in English.
+
+## Subscribers page
+
+**Plugins > Waiting list** shows the confirmed and pending counts and the subscribers, newest sign-up first, 25
+per page. An administrator can delete one subscriber, purge the expired pending sign-ups right away, and download
+the CSV through a link valid for five minutes.
+
+The page also shows a banner when something stops sign-ups or Turnstile: a missing signing secret on a 0.1 site
+(see [Signing secret](#signing-secret)), a Turnstile secret key that cannot be decrypted, or a site key without a
+secret key.
+
+## The form block
+
+An editor places the form from the rich-text editor: type `/` and choose **Waiting list form**, in the Forms
+category. The block has two fields:
+
+| Field | Default | Notes |
+| --- | --- | --- |
+| Language | Site default | Site default, English or French. A language the site does not offer falls back to the default language. |
+| Return path | the page holding the block | Same-origin path the visitor comes back to after submitting, such as `/thanks`. An unsafe value (not a same-origin path) gives `/`. |
+
+The site renders the block through EmDash's `<PortableText>` from `emdash/ui`, with no code from the site:
+EmDash picks the component up from the plugin.
+
+- The page that renders the block must render on demand (`export const prerender = false`). The result of a
+  sign-up comes back in the query string and the form reads it at render time, so on a prerendered page the
+  visitor never sees the success or error message. Rendering on demand also lets each view read the current
+  settings.
+- Each block gets its own anchor, `waitlist-<block key>`, and the result of a sign-up shows only on the block
+  that was submitted. Several blocks can therefore share a page.
+- A return path without a `#` fragment gets the block's anchor appended, so the visitor lands back on the form.
+- A return path on another page shows no feedback there: the result is meant for the submitted block, and that
+  page does not hold it. Use it for a page that says thank you on its own.
+
+## The form in code
+
+`WaitlistForm.astro` places the same form from code, for a layout or a page that is not edited in the admin.
+Each render reads the settings, as the block does.
+
+```astro
+---
+import WaitlistForm from "emdash-plugin-waitlist/WaitlistForm.astro";
+export const prerender = false;
+---
+
+<WaitlistForm locale="en" returnTo="/launch" anchor="launch-form" class="my-form" />
+```
+
+| Prop | Default | Notes |
+| --- | --- | --- |
+| `locale` | default language | Language of the form, the e-mail and the pages the visitor lands on. A language the site does not offer falls back to the default. |
+| `returnTo` | current path plus the anchor | Same-origin path the visitor comes back to. An unsafe value (not a same-origin path) gives `/`. |
+| `anchor` | `waitlist` | Id of the form's wrapper and name of the form instance. Letters, digits, `_` and `-`, at most 64 characters. |
+| `class` | none | Added to the form's wrapper. |
+
+- The host page must render on demand (`export const prerender = false`), for the reason given for the block.
+- Without `anchor`, the form behaves as in 0.1: its wrapper has `id="waitlist"`, the redirect targets
+  `#waitlist`, and a custom `returnTo` is kept as written. Give each form its own `anchor` to put two on one
+  page: the result then shows only on the form that was submitted, and a `returnTo` without a fragment gets
+  `#<anchor>` appended.
+- The markup is plain and carries no styles. Class hooks: `waitlist`, `waitlist-form`, `waitlist-field`,
+  `waitlist-label`, `waitlist-email`, `waitlist-consent`, `waitlist-submit`, `waitlist-success`,
+  `waitlist-error`, `waitlist-captcha`.
+- The form works without JavaScript and carries a hidden honeypot field. With Turnstile on, a small inline
+  script keeps the button disabled until the widget answers, and enables it again if the widget cannot load.
+
 ## Environment variables
+
+The package needs no environment variable to run. These are needed only in the cases listed.
 
 | Variable | Needed | Purpose |
 | --- | --- | --- |
-| `WAITLIST_SECRET` | always | At least 32 characters. Derives subscriber ids and signs unsubscribe and export links. |
-| `EMDASH_SITE_URL` | unless `siteUrl` is set or EmDash has a stored Site URL | Public origin of the site, such as `https://example.com`. See [Site URL](#site-url). |
-| `TURNSTILE_SECRET_KEY` | when `turnstile` is on | Secret key of the Cloudflare Turnstile widget. |
+| `EMDASH_ENCRYPTION_KEY` | to store the Turnstile secret key | EmDash's key for encrypting plugin secret settings. |
+| `WAITLIST_SECRET` | once, to migrate a 0.1 site | The 0.1 signing secret, adopted on the first start. See [Signing secret](#signing-secret). |
+| `EMDASH_SITE_URL` | unless EmDash gets the site URL another way | Public origin of the site, such as `https://example.com`. See [Site URL](#site-url). |
 | `EMDASH_TRUSTED_PROXY_HEADERS` | off Cloudflare, with Turnstile | Comma-separated header names EmDash reads the visitor IP from, such as `x-real-ip`. |
 
-Generate a secret with:
+Set them where the server runs.
+
+### `EMDASH_ENCRYPTION_KEY`
+
+The Turnstile secret key is an EmDash secret setting, encrypted at rest with this key. Without it, EmDash refuses
+to save the secret key and says so. Generate one with the EmDash CLI:
 
 ```sh
-openssl rand -base64 48
+pnpm emdash secrets generate
 ```
 
-The variables are read from the process environment at request time, so set them where the server runs. When
-`WAITLIST_SECRET` is missing or too short, the form answers "unavailable", the confirm and unsubscribe
-actions and the admin CSV download answer HTTP 503, and the reason is logged.
+The value is `emdash_enc_v1_` followed by 43 base64url characters. EmDash also accepts a comma-separated list
+to rotate keys: the first one encrypts new values, and every listed key still decrypts. If the key is lost or
+changed, the stored secret key can no longer be decrypted. While a Turnstile site key is set, sign-ups then
+answer "unavailable", the reason is logged and shown on the subscribers page, and confirm and unsubscribe keep
+working. Enter the secret key again, or clear the site key, to recover.
 
 Off Cloudflare, EmDash sees the address of your reverse proxy unless you declare which header carries the
 client address. Without `EMDASH_TRUSTED_PROXY_HEADERS`, Turnstile verifies the proxy's address instead of the
@@ -101,50 +244,30 @@ The first two take an origin only (no path) with the `http` or `https` scheme. F
 accepts `https`, and `http` on loopback hosts only. The sample above sets neither of the first two: it relies
 on the stored setting, so in production export `EMDASH_SITE_URL=https://example.com` where the server runs.
 
-## Options
+## Signing secret
 
-Passed to `waitlist({...})`. Unknown options are rejected, and every invalid field is listed in one error.
-Options must be plain JSON: no functions.
+The plugin signs unsubscribe and export links, and derives subscriber ids, from one signing secret. It
+generates that secret on the first request that needs it, 32 random bytes, and keeps it in its own plugin
+storage. It is never a setting, so it never shows in the admin, in the admin API or in a page.
 
-| Option | Type | Default | Notes |
-| --- | --- | --- | --- |
-| `siteName` | `string` | required | Shown in the consent text, the e-mail and the pages. Not empty. |
-| `locales` | `("en" \| "fr")[]` | `["en"]` | Languages served. At least one. |
-| `defaultLocale` | `"en" \| "fr"` | first of `locales` | Must be in `locales`. Used when a form or a link names a language the site does not serve. |
-| `messages` | `{ en?, fr? }` | `{}` | Per-key copy overrides. See [Copy and locales](#copy-and-locales). |
-| `pendingTtlDays` | `number` | `7` | Integer from 1 to 90. How long a confirmation link is valid and a pending sign-up is kept. |
-| `turnstile` | `false \| { siteKey: string }` | `false` | Cloudflare Turnstile on the form. Needs `TURNSTILE_SECRET_KEY`. |
-| `replyTo` | `string` | none | Reply-To of the confirmation e-mail. A valid address. |
-| `basePath` | `string` | `"/waitlist"` | Where the pages are mounted. Slash-separated segments of letters, digits and `. _ ~ -`, no trailing slash, no segment made of dots only. |
-| `stylesheet` | `string` | none | Same-origin absolute path of a stylesheet the pages load, such as `/waitlist.css`. |
-| `purgeSchedule` | `string` | `"17 3 * * *"` | Five-field cron expression of the purge of expired pending sign-ups. A changed schedule takes effect on the next sign-up or admin page visit. |
+A site upgraded from 0.1 must keep its 0.1 secret, since every stored id and every link already sent depends on
+it. When no secret is stored yet and `WAITLIST_SECRET` holds at least 32 characters, the plugin stores that value
+instead of a random one. After that first start the variable is never read again and can be removed.
 
-## The form
+If no secret is stored, `WAITLIST_SECRET` is missing or too short, and the list already holds subscribers, the
+plugin refuses to generate a secret: a random one would orphan every subscriber, for good. Sign-ups answer
+"unavailable", confirm, unsubscribe and the CSV download answer HTTP 503, and the subscribers page names the
+missing variable. Set `WAITLIST_SECRET` to the 0.1 value and reload.
 
-```astro
----
-import WaitlistForm from "emdash-plugin-waitlist/WaitlistForm.astro";
-export const prerender = false;
----
+The `WAITLIST_SECRET` seed goes away in 0.3.
 
-<WaitlistForm locale="en" returnTo="/launch" class="my-form" />
-```
+### Do not rotate the signing secret
 
-| Prop | Default | Notes |
-| --- | --- | --- |
-| `locale` | `defaultLocale` | Language of the form, the e-mail and the pages the visitor lands on. A language the site does not serve falls back to the default. |
-| `returnTo` | current path plus `#waitlist` | Same-origin path the visitor comes back to. An omitted value gives the current path plus `#waitlist`; an unsafe value (not a same-origin path) gives `/`. |
-| `class` | none | Added to the form's wrapper. |
-
-- The host page must render on demand (`export const prerender = false`). The result of a sign-up comes back
-  in the query string and the form reads it at render time, so on a prerendered page the visitor never sees
-  the success or error message.
-- Use one form per page: the wrapper has a fixed `id="waitlist"`, which the redirect targets.
-- The markup is plain and carries no styles. Class hooks: `waitlist`, `waitlist-form`, `waitlist-field`,
-  `waitlist-label`, `waitlist-email`, `waitlist-consent`, `waitlist-submit`, `waitlist-success`,
-  `waitlist-error`, `waitlist-captcha`.
-- The form works without JavaScript and carries a hidden honeypot field. With Turnstile on, a small inline
-  script keeps the button disabled until the widget answers, and enables it again if the widget cannot load.
+The secret derives every subscriber id and signs every unsubscribe link. Replacing it, for instance by deleting
+the plugin's stored secret, changes every id: all the unsubscribe links already sent, in e-mails and in
+exported CSVs, stop working, and the subscribers already stored can no longer be found by their address, so a
+returning address is stored again beside the old document. Changing `WAITLIST_SECRET` after the first start has
+no effect.
 
 ## Pages
 
@@ -187,52 +310,7 @@ The dark values apply under `prefers-color-scheme: dark`. The pages use the clas
 }
 ```
 
-The form component is not styled by the package: style it through the class hooks above.
-
-## Copy and locales
-
-Two locales ship: `en` and `fr`. Every string, including the e-mail and the admin page, has a key, and
-`messages` overrides any of them per locale:
-
-```js
-waitlist({
-  siteName: "My site",
-  messages: {
-    en: {
-      "form.submit": "Count me in",
-      "form.consent": "Write to me about {siteName}. I can unsubscribe at any time.",
-    },
-  },
-});
-```
-
-Keys: `form.emailLabel`, `form.emailPlaceholder`, `form.consent`, `form.submit`, `form.success`,
-`form.error.email`, `form.error.consent`, `form.error.captcha`, `form.error.unavailable`, `email.subject`,
-`email.body`, `confirm.title`, `confirm.lead`, `confirm.button`, `unsubscribe.title`, `unsubscribe.lead`,
-`unsubscribe.button`, `done.confirmed`, `done.unsubscribed`, `done.expired`, `done.invalid`, `done.back`, and
-the admin keys `admin.title`, `admin.confirmed`, `admin.pending`, `admin.purge`, `admin.purged`,
-`admin.download`, `admin.delete`, `admin.deleted`, `admin.missing`, `admin.cancel`, `admin.deleteConfirm`,
-`admin.purgeConfirm`, `admin.downloadHint`, `admin.staleCursor`, `admin.status`, `admin.empty`, `admin.email`,
-`admin.locale`, `admin.createdAt`, `admin.confirmedAt`. An unknown key is rejected.
-
-Placeholders, written `{name}`:
-
-- `{siteName}`: form, e-mail and page copy.
-- `{days}`: `email.body` and `admin.purgeConfirm`, the value of `pendingTtlDays`.
-- `{confirmUrl}` and `{unsubscribeUrl}`: `email.body` only.
-- `{email}`: `admin.deleteConfirm`. `{count}`: `admin.purged`. `{minutes}`: `admin.downloadHint`.
-
-An unknown placeholder is left as written. An `email.body` override must keep `{confirmUrl}` and
-`{unsubscribeUrl}`: without the first nobody can confirm, without the second the message has no way out. An
-override missing either fails the build with an error naming the locale and the missing placeholder.
-
-The admin page is shown in `defaultLocale`.
-
-## Admin page
-
-The plugin adds a "Waiting list" page to the EmDash admin. It shows the confirmed and pending counts and the
-subscribers, newest sign-up first, 25 per page. An administrator can delete one subscriber, purge the expired
-pending sign-ups right away, and download the CSV through a link valid for five minutes.
+The form is not styled by the package: style it through the class hooks above.
 
 ## Export and import
 
@@ -274,8 +352,8 @@ does not run it as a formula.
 ```
 
 - At most 1000 rows per request: split a larger list.
-- `locale` must be one of your `locales`. Both instants are ISO 8601 with a `Z` or an offset, and
-  `confirmedAt` must not precede `createdAt`.
+- `locale` must be one of the languages the site offers. Both instants are ISO 8601 with a `Z` or an offset,
+  and `confirmedAt` must not precede `createdAt`.
 - The whole body is validated first: one invalid row imports nothing, and the answer is a 400 listing the
   issues.
 - An address already on the list, pending or confirmed, is skipped and never overwritten.
@@ -302,35 +380,34 @@ The plugin stores one document per subscriber, in EmDash's plugin storage:
 - the confirmation instant, once confirmed;
 - the SHA-256 hash of the confirmation token, never the token itself.
 
-No IP address or user agent is stored. The document id is an HMAC of the address under a key derived from
-`WAITLIST_SECRET`: one address always maps to one id, and the id does not reveal the address. When Turnstile
-is on, Cloudflare receives the visitor's IP address and the widget token.
+No IP address or user agent is stored. The document id is an HMAC of the address under a key derived from the
+signing secret: one address always maps to one id, and the id does not reveal the address. When Turnstile is
+on, Cloudflare receives the visitor's IP address and the widget token.
+
+The signing secret sits in the same database, in the plugin's storage. Whoever reads the database can therefore
+forge unsubscribe and export links, but that reader already holds the addresses themselves, so the secret adds
+no new exposure. A confirmation token cannot be recovered from its stored hash.
 
 Data is deleted:
 
 - immediately, when the subscriber uses their unsubscribe link: the whole document goes;
 - for a pending sign-up, after `pendingTtlDays`, by the purge (`purgeSchedule`, 03:17 every night by
   default). The purge needs EmDash cron: without it the plugin logs a warning, and the purge button of the
-  admin page does the job. Every sign-up and admin page visit checks the scheduled task and reschedules it
-  when it is missing or when `purgeSchedule` changed;
-- on demand, by an administrator, from the admin page.
+  subscribers page does the job. Every sign-up and admin page visit checks the scheduled task and reschedules
+  it when it is missing or when `purgeSchedule` changed;
+- on demand, by an administrator, from the subscribers page.
 
 A visitor who signs up again within ten minutes of the previous attempt gets no new e-mail, and an address
 that is already confirmed gets none. A sign-up whose confirmation e-mail fails to send is withdrawn, so
 trying again sends one. The answer does not show either case.
 
-## Rotating `WAITLIST_SECRET`
-
-Do not rotate `WAITLIST_SECRET` on a live list. The secret derives every subscriber id and signs every
-unsubscribe link. Changing it changes every id: all the unsubscribe links already sent, in e-mails and in
-exported CSVs, stop working, and the subscribers already stored can no longer be found by their address, so
-a returning address is stored again beside the old document.
-
 ## Limits and non-goals
 
 - EmDash 1.6 only (`~1.6.0`) and Astro 7. Another EmDash minor needs a new release of this package.
 - Native plugins only: no sandboxed or Cloudflare sandbox build.
-- Two locales, `en` and `fr`.
+- Two languages, English and French.
+- `basePath` and `stylesheet` cannot be changed from the admin: the pages are mounted at build time, and the
+  stylesheet is a site asset.
 - Import is capped at 1000 rows per request.
 - The package collects addresses and sends the confirmation e-mail, as plain text. It does not send
   newsletters or campaigns: take the CSV to the tool that does.
