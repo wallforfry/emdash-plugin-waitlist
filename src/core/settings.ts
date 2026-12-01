@@ -49,7 +49,12 @@ export const purgeScheduleSchema = z
   .string()
   .refine((value) => value.trim().split(/\s+/).length === CRON_FIELDS, "must be a 5-field cron expression");
 
-const localesSchema = z
+export const siteNameSchema = z.string().trim().min(1);
+export const turnstileSiteKeySchema = z.string().trim().min(1);
+
+export const turnstileSecretKeySchema = z.string().min(1);
+
+export const localesSchema = z
   .string()
   .transform((value) => value.split(",").map((part) => part.trim()))
   .pipe(z.array(z.enum(LOCALES)).min(1))
@@ -85,7 +90,7 @@ const readMessages = (locale: Locale, raw: unknown): Read<TextOverrides> => {
 };
 
 const readSiteName = (raw: unknown, site: SiteFacts): Readonly<{ value: string; dropped: readonly string[] }> => {
-  const field = readField("siteName", raw, z.string().trim().min(1));
+  const field = readField("siteName", raw, siteNameSchema);
   return { value: field.value ?? (site.name.trim() || site.host), dropped: field.dropped };
 };
 
@@ -96,7 +101,7 @@ export const readSettings = (raw: RawSettings, site: SiteFacts): Readonly<{ sett
   const replyTo = readField("replyTo", raw.replyTo, emailAddressSchema);
   const pendingTtlDays = readField("pendingTtlDays", raw.pendingTtlDays, pendingTtlDaysSchema);
   const purgeSchedule = readField("purgeSchedule", raw.purgeSchedule, purgeScheduleSchema);
-  const siteKey = readField("turnstileSiteKey", raw.turnstileSiteKey, z.string().trim().min(1));
+  const siteKey = readField("turnstileSiteKey", raw.turnstileSiteKey, turnstileSiteKeySchema);
   const en = readMessages("en", raw["messages.en"]);
   const fr = readMessages("fr", raw["messages.fr"]);
   const servedLocales = locales.value ?? ["en"];

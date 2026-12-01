@@ -6,6 +6,7 @@ import {
   type RouteContext,
 } from "emdash";
 import type { PluginFormData } from "emdash/plugin";
+import { z } from "zod";
 import { ROUTE_PREFIX } from "../core/links.js";
 import type { FormEntry } from "../core/subscribe-form.js";
 import { turnstileVerifyUrl } from "../core/turnstile.js";
@@ -20,6 +21,7 @@ import { handleConfirm, handleUnsubscribe, type LinkDeps, type LinkOutcome } fro
 import { policyOf } from "./policy.js";
 import type { SecretOutcome, SecretSource } from "./secret.js";
 import { loadSettings } from "./settings.js";
+import { importSettings } from "./settings-import.js";
 import { handleSubscribe } from "./subscribe-handler.js";
 import { handleTexts } from "./texts-admin.js";
 import { isTextsPage } from "./texts-page.js";
@@ -151,6 +153,15 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
       const outcome = await handleImport({ store: storeOf(ctx), policy, locales: settings.locales }, ctx.input);
       if (!outcome.ok) throw new PluginRouteError("VALIDATION_ERROR", "Invalid import body", 400, { issues: outcome.issues });
       return { imported: outcome.imported, skipped: outcome.skipped };
+    },
+  }),
+  "settings-import": definePluginRoute({
+    methods: ["POST"],
+    request: { body: "json" },
+    handler: async (ctx) => {
+      const options = z.record(z.string(), z.unknown()).safeParse(ctx.input);
+      if (!options.success) throw new PluginRouteError("VALIDATION_ERROR", "Invalid settings-import body", 400);
+      return importSettings(ctx.settings, options.data);
     },
   }),
   admin: definePluginRoute({
