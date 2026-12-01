@@ -46,6 +46,9 @@ already holds subscribers refuses to start: sign-ups answer "unavailable", confi
 503, and the subscribers page says that `WAITLIST_SECRET`, the 0.1 value of at least 32 characters, is required. No subscriber or stored setting is
 changed in that state: set the variable and reload.
 
+An environment that shares the production database, such as a staging server, must run with the same
+`WAITLIST_SECRET`: whichever server answers the first such request stores its value, for good.
+
 ### Step 2: remove the moved options
 
 Copy the options object you passed to `waitlist()` aside, for step 3, then reduce the call to `basePath` and
