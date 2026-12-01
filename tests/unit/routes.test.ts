@@ -11,7 +11,7 @@ import { settingsOf } from "./settings-fixture.js";
 
 const SECRET = "s".repeat(32);
 const STORED = { ok: true, secret: SECRET } as const;
-const REFUSED = { ok: false, reason: "WAITLIST_SECRET (the 0.1 value, at least 32 characters) is required once to adopt existing subscribers (no signing secret stored yet)" } as const;
+const REFUSED = { ok: false, reason: "No signing secret is stored, but subscribers exist: restore the plugin's `meta` storage (document `secret`) from a backup" } as const;
 const SITE = "https://example.test";
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const MINUTE = 60_000;
@@ -108,7 +108,7 @@ describe("handleSubscribe", () => {
   });
 
   test.each<[string, (overrides: Partial<SubscribeDeps>) => SubscribeDeps, Partial<SubscribeDeps>, string]>([
-    ["no signing secret", deps, { secret: REFUSED }, "WAITLIST_SECRET"],
+    ["no signing secret", deps, { secret: REFUSED }, "No signing secret is stored"],
     ["no site URL", deps, { siteUrl: "" }, "site URL"],
     ["no mail provider", deps, { mailer: undefined }, "email"],
     [

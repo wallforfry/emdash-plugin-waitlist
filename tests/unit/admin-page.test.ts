@@ -117,7 +117,7 @@ describe("handleAdmin", () => {
       description: MESSAGES["admin.turnstileWithoutSecret"],
     });
     expect(validateBlockResponse(warned, {}).errors).toEqual([]);
-    expect(validateBlockResponse(renderUnavailableAdminPage(MESSAGES, "WAITLIST_SECRET is required"), {}).errors).toEqual([]);
+    expect(validateBlockResponse(renderUnavailableAdminPage(MESSAGES, "No signing secret is stored"), {}).errors).toEqual([]);
   });
 
   test("an undecryptable Turnstile secret shows an error banner that passes validation", async () => {

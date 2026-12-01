@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { createHooks, createPurgeScheduler, PURGE_TASK, type SchedulingContext } from "../../src/plugin/hooks.js";
 import { createSecretSource } from "../../src/plugin/secret.js";
 import { fakeSite } from "./fake-context.js";
@@ -97,8 +97,6 @@ const PENDING = {
 } as const;
 
 describe("createHooks", () => {
-  afterEach(() => vi.unstubAllEnvs());
-
   const run = async (site: ReturnType<typeof fakeSite>) => {
     const { cron } = createHooks(createSecretSource());
     if (typeof cron !== "function") throw new Error("no cron handler");
@@ -106,17 +104,16 @@ describe("createHooks", () => {
   };
 
   test("the purge is skipped and logged when no signing secret can be had", async () => {
-    vi.stubEnv("WAITLIST_SECRET", "");
     const site = fakeSite();
     await site.store.compareAndSet("late", null, PENDING);
     await run(site);
     expect(site.store.all()).toHaveLength(1);
-    expect(site.lines).toEqual([{ level: "error", message: expect.stringContaining("Waitlist purge skipped: WAITLIST_SECRET") }]);
+    expect(site.lines).toEqual([{ level: "error", message: expect.stringContaining("Waitlist purge skipped: No signing secret is stored") }]);
   });
 
   test("the purge follows the pending days from the settings", async () => {
-    vi.stubEnv("WAITLIST_SECRET", "w".repeat(32));
     const site = fakeSite();
+    await site.request(null).storage["meta"]?.compareAndSet("secret", null, { value: "w".repeat(32) });
     const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
     await site.store.compareAndSet("recent", null, { ...PENDING, createdAt: tenDaysAgo });
     await site.store.compareAndSet("late", null, PENDING);

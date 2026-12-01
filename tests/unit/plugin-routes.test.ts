@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { subscriberId } from "../../src/core/tokens.js";
 import { createRoutes } from "../../src/plugin/routes.js";
 import { createSecretSource } from "../../src/plugin/secret.js";
@@ -8,12 +8,9 @@ let site: ReturnType<typeof fakeSite>;
 let routes: ReturnType<typeof createRoutes>;
 
 beforeEach(() => {
-  vi.stubEnv("WAITLIST_SECRET", "");
   site = fakeSite();
   routes = createRoutes({ basePath: "/waitlist" }, createSecretSource());
 });
-
-afterEach(() => vi.unstubAllEnvs());
 
 const call = (name: string, input: unknown): Promise<unknown> => {
   const route = routes[name];
@@ -113,7 +110,7 @@ describe("no signing secret for existing subscribers", () => {
 
   test("subscribe answers unavailable", async () => {
     expect(locationOf(await signUp())).toBe("/?waitlist=error&field=unavailable");
-    expect(errors()[0]).toContain("WAITLIST_SECRET");
+    expect(errors()[0]).toContain("No signing secret is stored");
     expect(site.mails).toEqual([]);
   });
 
@@ -123,7 +120,7 @@ describe("no signing secret for existing subscribers", () => {
         type: "banner",
         variant: "error",
         title: "The waiting list is unavailable",
-        description: expect.stringContaining("WAITLIST_SECRET"),
+        description: expect.stringContaining("No signing secret is stored"),
       },
     ]);
   });
@@ -139,7 +136,6 @@ describe("a GET on a fresh store", () => {
   const storedSecret = () => site.request(null).storage["meta"]?.get("secret");
 
   test("export-download answers 503 and stores no secret", async () => {
-    vi.stubEnv("WAITLIST_SECRET", "seed".repeat(8));
     expect(await call("export-download", { e: "0", s: "x" })).toMatchObject({ status: 503 });
     expect(await storedSecret()).toBeNull();
   });

@@ -1,5 +1,5 @@
 import { validateBlockResponse } from "@emdash-cms/blocks/server";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { MAX_TEXT_LENGTH, VISITOR_MESSAGE_KEYS } from "../../src/core/texts.js";
 import { en } from "../../src/messages/en.js";
 import { fr } from "../../src/messages/fr.js";
@@ -13,12 +13,9 @@ let site: ReturnType<typeof fakeSite>;
 let routes: ReturnType<typeof createRoutes>;
 
 beforeEach(() => {
-  vi.stubEnv("WAITLIST_SECRET", "");
   site = fakeSite();
   routes = createRoutes({ basePath: "/waitlist" }, createSecretSource());
 });
-
-afterEach(() => vi.unstubAllEnvs());
 
 const admin = (input: unknown): Promise<unknown> => {
   const route = routes["admin"];

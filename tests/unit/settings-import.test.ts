@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { createRoutes } from "../../src/plugin/routes.js";
 import { createSecretSource } from "../../src/plugin/secret.js";
 import { fakeSite } from "./fake-context.js";
@@ -7,12 +7,9 @@ let site: ReturnType<typeof fakeSite>;
 let routes: ReturnType<typeof createRoutes>;
 
 beforeEach(() => {
-  vi.stubEnv("WAITLIST_SECRET", "");
   site = fakeSite();
   routes = createRoutes({ basePath: "/waitlist" }, createSecretSource());
 });
-
-afterEach(() => vi.unstubAllEnvs());
 
 const importSettings = (input: unknown): Promise<unknown> => {
   const route = routes["settings-import"];

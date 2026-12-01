@@ -15,7 +15,6 @@ export type MetaStore = Readonly<{
 export type SecretDeps = Readonly<{
   meta: MetaStore;
   subscribersExist: () => Promise<boolean>;
-  seed: string | undefined;
   random: () => string;
 }>;
 
@@ -32,18 +31,19 @@ const adopted = (secret: string): SecretOutcome => ({ ok: true, secret });
 
 const REFUSAL: SecretOutcome = {
   ok: false,
-  reason: "WAITLIST_SECRET (the 0.1 value, at least 32 characters) is required once to adopt existing subscribers (no signing secret stored yet)",
+  reason: "No signing secret is stored, but subscribers exist: restore the plugin's `meta` storage (document `secret`) from a backup",
 };
 
-/** Stored value first, then the 0.1 seed, then a fresh random one; a lost insert race yields the winner's value. */
+/**
+ * The stored value, else a fresh random one while the list is empty; a lost insert race yields the winner's value.
+ * Subscribers without a stored secret are refused, since a new secret would orphan their ids and links.
+ */
 export const signingSecret = async (deps: SecretDeps): Promise<SecretOutcome> => {
   const existing = storedValue(await deps.meta.get(SECRET_ID));
   if (existing !== null) return adopted(existing);
+  if (await deps.subscribersExist()) return REFUSAL;
 
-  const seed = deps.seed !== undefined && deps.seed.length >= MIN_SECRET_LENGTH ? deps.seed : null;
-  if (seed === null && (await deps.subscribersExist())) return REFUSAL;
-
-  const value = seed ?? deps.random();
+  const value = deps.random();
   const written = await deps.meta.compareAndSet(SECRET_ID, null, { value });
   if (written.applied) return adopted(value);
 
@@ -64,7 +64,7 @@ export type SecretContext = Readonly<{
 
 export type SecretReader = (ctx: SecretContext) => Promise<SecretOutcome>;
 
-/** `signing` stores a secret when none is, adopting the seed or generating one; `stored` never writes. */
+/** `signing` generates and stores a secret when none is; `stored` never writes. */
 export type SecretSource = Readonly<{ signing: SecretReader; stored: SecretReader }>;
 
 const NOT_STORED: SecretOutcome = { ok: false, reason: "No signing secret is stored yet" };
@@ -93,8 +93,6 @@ export const createSecretSource = (): SecretSource => {
         await signingSecret({
           meta,
           subscribersExist: async () => (await subscribers.query({ limit: 1 })).items.length > 0,
-          // TODO(0.3): remove the 0.1 seed
-          seed: process.env["WAITLIST_SECRET"],
           random: randomSecret,
         }),
       );

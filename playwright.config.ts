@@ -50,7 +50,7 @@ const OWN_SERVER_SPECS = [
   /purge-drift\.spec\.ts$/,
   /settings\.spec\.ts$/,
   /fresh-secret\.spec\.ts$/,
-  /legacy\.spec\.ts$/,
+  /orphaned\.spec\.ts$/,
 ];
 
 export default defineConfig({
@@ -83,8 +83,8 @@ export default defineConfig({
       use: browser(SERVERS.settings.port),
     },
     { name: "fresh-secret", testMatch: /fresh-secret\.spec\.ts$/, use: browser(SERVERS.freshSecret.port) },
-    /** Each test starts its own server, on a database it prepared beforehand (`legacy-server.ts`). */
-    { name: "legacy", testMatch: /legacy\.spec\.ts$/, fullyParallel: false, workers: 1 },
+    /** Its test starts its own server, on a database it prepared beforehand (`prepared-server.ts`). */
+    { name: "orphaned", testMatch: /orphaned\.spec\.ts$/, fullyParallel: false, workers: 1 },
   ],
   webServer: [turnstileStub, ...Object.values(SERVERS).map(fixtureServer)],
 });

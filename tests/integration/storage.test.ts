@@ -153,7 +153,7 @@ describe("the signing secret on SQLite", () => {
   test("two simultaneous first calls agree on one value", async () => {
     const meta = new PluginStorageRepository(db, "waitlist", "meta", [...STORAGE.meta.indexes]);
     const call = () =>
-      signingSecret({ meta, subscribersExist: async () => false, seed: undefined, random: randomSecret });
+      signingSecret({ meta, subscribersExist: async () => false, random: randomSecret });
     const [a, b] = await Promise.all([call(), call()]);
     expect(a).toEqual(b);
     expect(a.ok).toBe(true);
