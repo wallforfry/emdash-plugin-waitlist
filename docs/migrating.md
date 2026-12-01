@@ -7,8 +7,9 @@
 
 In 0.2 the waiting list is configured from the EmDash admin. `waitlist()` keeps only `basePath` and
 `stylesheet`, every other option moves to **Plugins > Waiting list**, and the signing secret is stored by the
-plugin instead of read from `WAITLIST_SECRET`. Subscribers, the unsubscribe links already sent and your texts
-all survive the upgrade if you follow these steps in order.
+plugin instead of read from `WAITLIST_SECRET`. Confirmed subscribers, the unsubscribe links already sent and
+your texts all survive the upgrade if you follow these steps in order. Pending sign-ups survive too, provided
+step 3 is done in time: see the warning below the table.
 
 | 0.1 | 0.2 |
 | --- | --- |
@@ -26,17 +27,24 @@ Between the first start and step 4 the site runs on the default settings: the Em
 the bundled texts and no Turnstile. Do steps 3 and 4 right after the first start, or rehearse the whole upgrade
 on a copy of the database.
 
-### Step 1: upgrade, and keep `WAITLIST_SECRET` for the first start
+> **Warning: pending sign-ups and the purge.** Until `pendingTtlDays` is set in the admin, the purge uses the
+> default of 7 days. On a 0.1 site with a longer delay, the next purge, at 03:17 every night by default, deletes
+> the pending sign-ups older than 7 days, and their confirmation links stop working. Confirmed subscribers are
+> never touched. A custom `purgeSchedule` likewise falls back to the default `17 3 * * *` until it is set: the
+> next sign-up or admin visit reschedules the purge to it. Such a site must do step 3, either the import or
+> setting `pendingTtlDays` and `purgeSchedule` by hand, right after the first start and before the next purge.
+
+### Step 1: upgrade, and keep `WAITLIST_SECRET` until the secret is stored
 
 ```sh
 pnpm add emdash-plugin-waitlist@^0.2.0
 ```
 
-Leave `WAITLIST_SECRET` set where the server runs. On the first start the plugin stores its value as the signing
-secret, so every subscriber id and every unsubscribe link already sent keeps working. Without it, a list that
+Leave `WAITLIST_SECRET` set where the server runs. On the first request that needs it, for example the first
+admin visit, the plugin stores its value as the signing secret, so every subscriber id and every unsubscribe link already sent keeps working. Without it, a list that
 already holds subscribers refuses to start: sign-ups answer "unavailable", confirm and unsubscribe answer HTTP
-503, and the subscribers page says that `WAITLIST_SECRET` is required. Nothing is lost in that state: set the
-variable and reload.
+503, and the subscribers page says that `WAITLIST_SECRET` is required. No subscriber or stored setting is
+changed in that state: set the variable and reload.
 
 ### Step 2: remove the moved options
 
@@ -83,7 +91,8 @@ For the route, write the options object as JSON. It takes the 0.1 shape as it wa
 }
 ```
 
-Send it with an EmDash API token that has the admin scope:
+Send it with an EmDash API token that has the admin scope. An administrator creates the token in the EmDash admin, under **Settings > API Tokens**: **Create Token**,
+with the **Admin** scope.
 
 ```sh
 curl -X POST \
@@ -114,6 +123,8 @@ The answer lists what was written, what was skipped and why, and what was droppe
 - `admin.*` text overrides are dropped and listed in `dropped`: the admin pages are no longer editable. So is a
   `messages` entry for a language the package does not ship.
 - A body that is not a JSON object gives a 400.
+- The route also accepts `turnstileSecretKey`. Step 4 enters it in the admin instead, so the secret stays out of
+  shell history and JSON files.
 
 Check the result in **Plugins > Waiting list**, then delete the JSON file.
 
@@ -136,8 +147,8 @@ This step is optional. `<WaitlistForm>` still works in code, with the same props
 
 ### Step 6: remove `WAITLIST_SECRET`
 
-Once the subscribers page has shown your list, the secret is stored and the variable is never read again.
-Remove it. The seed itself goes away in 0.3, so do not count on it later.
+Remove `WAITLIST_SECRET` only after **Plugins > Waiting list** has opened once and shown your subscribers. That
+visit stores the secret, and from then on the variable is never read again. The seed itself goes away in 0.3, so do not count on it later.
 
 ## From another system
 
@@ -176,7 +187,8 @@ address, a language the site offers, and the instants of sign-up and confirmatio
 ]
 ```
 
-Send it with an EmDash API token that has the admin scope:
+Send it with an EmDash API token that has the admin scope. An administrator creates the token in the EmDash admin, under **Settings > API Tokens**: **Create Token**,
+with the **Admin** scope.
 
 ```sh
 curl -X POST \

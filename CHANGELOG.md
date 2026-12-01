@@ -13,7 +13,8 @@ The waiting list is configured from the EmDash admin, under Plugins > Waiting li
 - `TURNSTILE_SECRET_KEY` is no longer read. The Turnstile secret key is an encrypted admin setting, which needs
   `EMDASH_ENCRYPTION_KEY` to be saved.
 - `WAITLIST_SECRET` is no longer the signing secret. The plugin generates one and keeps it in its storage. A 0.1
-  site must keep the variable set for the first start, which stores its value; without it a list that already
+  site must keep the variable set until the first request that needs the secret, for example the first admin
+  visit, which stores its value; without it a list that already
   holds subscribers refuses to start rather than orphan them. This seed will be removed in 0.3.
 - `admin.*` texts can no longer be overridden.
 - The `ResolvedOptions` type is gone. The package exports `WaitlistOptions`, `BuildOptions` and `Settings`.
@@ -31,7 +32,7 @@ The waiting list is configured from the EmDash admin, under Plugins > Waiting li
   anchor, and the result of a sign-up shows only on the block that was submitted.
 - `<WaitlistForm>` takes an `anchor` prop, which gives a form placed in code the same per-instance behaviour.
   Without it, a form behaves as in 0.1.
-- No environment variable is required: a fresh site generates its signing secret on first use.
+- The package needs no variable of its own: a fresh site generates its signing secret on first use.
 - A private `settings-import` route fills the admin settings and texts from a 0.1 options object in one request.
   It writes unset keys only, reports each skipped key with its reason, and lists the dropped `admin.*` texts.
 - A Turnstile secret key that cannot be decrypted, for instance after `EMDASH_ENCRYPTION_KEY` changed, refuses

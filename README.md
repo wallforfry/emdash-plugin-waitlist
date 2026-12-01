@@ -198,12 +198,12 @@ export const prerender = false;
 
 ## Environment variables
 
-The package needs no environment variable to run. These are needed only in the cases listed.
+The package needs no variable of its own. These are needed only in the cases listed.
 
 | Variable | Needed | Purpose |
 | --- | --- | --- |
 | `EMDASH_ENCRYPTION_KEY` | to store the Turnstile secret key | EmDash's key for encrypting plugin secret settings. |
-| `WAITLIST_SECRET` | once, to migrate a 0.1 site | The 0.1 signing secret, adopted on the first start. See [Signing secret](#signing-secret). |
+| `WAITLIST_SECRET` | once, to migrate a 0.1 site | The 0.1 signing secret, adopted on the first request that needs it. See [Signing secret](#signing-secret). |
 | `EMDASH_SITE_URL` | unless EmDash gets the site URL another way | Public origin of the site, such as `https://example.com`. See [Site URL](#site-url). |
 | `EMDASH_TRUSTED_PROXY_HEADERS` | off Cloudflare, with Turnstile | Comma-separated header names EmDash reads the visitor IP from, such as `x-real-ip`. |
 
@@ -252,7 +252,8 @@ storage. It is never a setting, so it never shows in the admin, in the admin API
 
 A site upgraded from 0.1 must keep its 0.1 secret, since every stored id and every link already sent depends on
 it. When no secret is stored yet and `WAITLIST_SECRET` holds at least 32 characters, the plugin stores that value
-instead of a random one. After that first start the variable is never read again and can be removed.
+instead of a random one, on the first request that needs a secret, for example the first admin visit. After
+that the variable is never read again and can be removed.
 
 If no secret is stored, `WAITLIST_SECRET` is missing or too short, and the list already holds subscribers, the
 plugin refuses to generate a secret: a random one would orphan every subscriber, for good. Sign-ups answer
@@ -266,7 +267,7 @@ The `WAITLIST_SECRET` seed goes away in 0.3.
 The secret derives every subscriber id and signs every unsubscribe link. Replacing it, for instance by deleting
 the plugin's stored secret, changes every id: all the unsubscribe links already sent, in e-mails and in
 exported CSVs, stop working, and the subscribers already stored can no longer be found by their address, so a
-returning address is stored again beside the old document. Changing `WAITLIST_SECRET` after the first start has
+returning address is stored again beside the old document. Changing `WAITLIST_SECRET` once the secret is stored has
 no effect.
 
 ## Pages
@@ -314,7 +315,8 @@ The form is not styled by the package: style it through the class hooks above.
 
 ## Export and import
 
-Both routes are private: they need an EmDash API token with the admin scope.
+Both routes are private: they need an EmDash API token with the admin scope. An administrator creates the token in the EmDash admin, under **Settings > API Tokens**: **Create Token**,
+with the **Admin** scope.
 
 ### Export
 
