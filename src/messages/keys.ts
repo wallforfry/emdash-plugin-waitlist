@@ -44,9 +44,21 @@ export const MESSAGE_KEYS = [
   "admin.unavailable",
   "admin.turnstileWithoutSecret",
   "admin.signupsRefused",
+  "admin.texts.title",
+  "admin.texts.language",
+  "admin.texts.en",
+  "admin.texts.fr",
+  "admin.texts.hint",
+  "admin.texts.save",
+  "admin.texts.saved",
+  "admin.texts.invalid",
+  "admin.texts.notOffered",
+  "admin.texts.reset",
+  "admin.texts.resetConfirm",
+  "admin.texts.resetDone",
 ] as const;
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
-/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}. */
+/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}. */
 export type Messages = Readonly<Record<MessageKey, string>>;

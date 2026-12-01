@@ -58,4 +58,16 @@ export const en: Messages = {
   "admin.signupsRefused": "Sign-ups are refused",
   "admin.turnstileWithoutSecret":
     "Turnstile is off: the site key is set, but the secret key is not. Enter the secret key in the settings to turn it on.",
+  "admin.texts.title": "Texts",
+  "admin.texts.language": "Language",
+  "admin.texts.en": "English",
+  "admin.texts.fr": "French",
+  "admin.texts.hint": "An empty field uses the bundled text, shown greyed out. The mail body must keep {confirmUrl} and {unsubscribeUrl}.",
+  "admin.texts.save": "Save",
+  "admin.texts.saved": "Texts saved.",
+  "admin.texts.invalid": "Nothing saved: {field} {reason}.",
+  "admin.texts.notOffered": "This language is no longer offered. Nothing saved.",
+  "admin.texts.reset": "Reset this language",
+  "admin.texts.resetConfirm": "Every text of this language goes back to the bundled one. This cannot be undone.",
+  "admin.texts.resetDone": "Bundled texts restored.",
 };

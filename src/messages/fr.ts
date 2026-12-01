@@ -59,4 +59,16 @@ export const fr: Messages = {
   "admin.signupsRefused": "Les inscriptions sont refusées",
   "admin.turnstileWithoutSecret":
     "Turnstile est désactivé : la clé de site est renseignée, mais pas la clé secrète. Saisissez la clé secrète dans les réglages pour l'activer.",
+  "admin.texts.title": "Textes",
+  "admin.texts.language": "Langue",
+  "admin.texts.en": "Anglais",
+  "admin.texts.fr": "Français",
+  "admin.texts.hint": "Un champ vide reprend le texte fourni, affiché en grisé. Le corps de l'e-mail doit garder {confirmUrl} et {unsubscribeUrl}.",
+  "admin.texts.save": "Enregistrer",
+  "admin.texts.saved": "Textes enregistrés.",
+  "admin.texts.invalid": "Rien n'a été enregistré : {field} {reason}.",
+  "admin.texts.notOffered": "Cette langue n'est plus proposée. Rien n'a été enregistré.",
+  "admin.texts.reset": "Réinitialiser cette langue",
+  "admin.texts.resetConfirm": "Tous les textes de cette langue reviennent aux textes fournis. Cette action est définitive.",
+  "admin.texts.resetDone": "Textes fournis rétablis.",
 };

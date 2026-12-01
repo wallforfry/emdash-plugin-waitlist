@@ -7,6 +7,7 @@ import { createRoutes } from "./routes.js";
 import { secretFromContext } from "./secret.js";
 import { SETTINGS_SCHEMA } from "./settings.js";
 import { STORAGE } from "./storage.js";
+import { TEXTS_PAGE } from "./texts-page.js";
 
 /** Native entrypoint: EmDash calls it with the integration options, JSON-serialised into its virtual module. */
 export const createPlugin = (input: unknown) => {
@@ -20,7 +21,10 @@ export const createPlugin = (input: unknown) => {
     routes: createRoutes(options, secretFromContext),
     admin: {
       settingsSchema: SETTINGS_SCHEMA,
-      pages: [{ path: "/", label: "Waiting list", icon: "envelope" }],
+      pages: [
+        { path: "/", label: "Waiting list", icon: "envelope" },
+        { path: TEXTS_PAGE, label: "Texts", icon: "text" },
+      ],
     },
   });
 };

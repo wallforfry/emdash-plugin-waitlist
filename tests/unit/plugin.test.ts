@@ -18,8 +18,11 @@ describe("createPlugin", () => {
     expect(Object.keys(plugin.storage)).toEqual(["subscribers", "meta"]);
   });
 
-  test("labels the admin page with a static name, since no setting is read yet", () =>
-    expect(plugin.admin.pages).toEqual([{ path: "/", label: "Waiting list", icon: "envelope" }]));
+  test("labels the admin pages with static names, since no setting is read yet", () =>
+    expect(plugin.admin.pages).toEqual([
+      { path: "/", label: "Waiting list", icon: "envelope" },
+      { path: "/texts", label: "Texts", icon: "text" },
+    ]));
 
   test("declares one admin setting per setting key, none with a default", () => {
     const schema = plugin.admin.settingsSchema ?? {};

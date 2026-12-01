@@ -21,6 +21,7 @@ import { policyOf } from "./policy.js";
 import type { SecretOutcome, SecretSource } from "./secret.js";
 import { loadSettings } from "./settings.js";
 import { handleSubscribe } from "./subscribe-handler.js";
+import { handleTexts, isTextsPage } from "./texts-page.js";
 
 const textEntries = (data: PluginFormData): readonly FormEntry[] =>
   data.entries.flatMap((entry) => (entry.kind === "text" ? [{ name: entry.name, value: entry.value }] : []));
@@ -158,6 +159,7 @@ const privateRoutes = (wiring: Wiring): Record<string, PluginRoute> => ({
       const { settings, turnstileSecret } = await loadSettings(ctx);
       await ensurePurgeScheduled(ctx, settings.purgeSchedule);
       const messages = resolveMessages(settings.defaultLocale, settings.messages);
+      if (isTextsPage(ctx.input)) return handleTexts({ settings: ctx.settings, current: settings, messages }, ctx.input);
       const secret = await wiring.secretOf(ctx);
       if (!secret.ok) return renderUnavailableAdminPage(messages, secret.reason);
       return handleAdmin(
