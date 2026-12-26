@@ -191,6 +191,13 @@ describe("handleAdmin", () => {
     expect(second.nextCursor).toBeUndefined();
   });
 
+  test("the table names each source, and marks the one its owner has not confirmed", async () => {
+    await seed(1, 0);
+    await subscribe(store, POLICY, { now: T0 }, { email: "c000@x.test", locale: "en", source: "beta" });
+    const table = tableOf(await handleAdmin(deps(), { type: "page_load", page: "/" }));
+    expect(table.rows[0]).toMatchObject({ email: "c000@x.test", sources: "default, beta (pending)" });
+  });
+
   test("a cursor the storage refuses renders the first page with a notice", async () => {
     await seed(2, 0);
     const refusing = {
@@ -293,7 +300,7 @@ describe("handleAdmin", () => {
   });
 
   test("a pending sign-up is listed, so it can be erased", async () => {
-    await subscribe(store, POLICY, { now: T0 }, { email: "new@x.test", locale: "en" });
+    await subscribe(store, POLICY, { now: T0 }, { email: "new@x.test", locale: "en", source: "default" });
     expect(tableOf(await handleAdmin(deps(), { type: "page_load", page: "/" })).rows).toMatchObject([
       { email: "new@x.test", status: MESSAGES["admin.pending"], actions: { action_id: "subscribers.delete" } },
     ]);

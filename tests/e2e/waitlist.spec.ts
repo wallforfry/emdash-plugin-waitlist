@@ -136,7 +136,7 @@ test.describe("double opt-in", () => {
       await page.getByRole("button", { name: text("confirm.button") }).click();
       await expect(page).toHaveURL(new RegExp(`/waitlist/done\\?r=confirmed&l=${locale}$`));
       await expect(page.getByRole("status")).toHaveText(text("done.confirmed"));
-      expect(csvRow(await exportedCsv(request), email)?.split(",").at(-1)).toBe(links.unsubscribe);
+      expect(csvRow(await exportedCsv(request), email)?.split(",").slice(-2)).toEqual([links.unsubscribe, "default"]);
 
       await page.goto(links.unsubscribe);
       await expect(page.getByRole("heading", { name: text("unsubscribe.title") })).toBeVisible();
@@ -147,6 +147,34 @@ test.describe("double opt-in", () => {
       expect(csvRow(await exportedCsv(request), email)).toBeUndefined();
     });
   }
+
+  test("a second form adds its source to a confirmed address, after a second confirmation", async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    const email = address("sources");
+    const text = copy("en");
+    await postForm(request, baseURL, ROUTES.subscribe, subscribeForm(email, "en"));
+    const first = await linksOfOnlyMail(request, email);
+    await postForm(request, baseURL, ROUTES.confirm, { token: tokenOf(first.confirm), locale: "en" });
+
+    await page.goto("/beta");
+    await page.getByLabel(text("form.emailLabel")).fill(email);
+    await page.getByRole("checkbox", { name: "I agree to be told about the Fixture beta." }).check();
+    await page.getByRole("button", { name: text("form.submit") }).click();
+    await expect(page.getByRole("status")).toHaveText(text("form.success"));
+    expect(csvRow(await exportedCsv(request), email)).toMatch(/,default$/);
+
+    const confirmLinks = (await mailsTo(request, email)).flatMap(
+      (mail) => mail.text.match(/https?:\/\/\S+\/waitlist\/confirm\S+/g) ?? [],
+    );
+    expect(confirmLinks).toHaveLength(2);
+    await page.goto(confirmLinks.find((link) => link !== first.confirm) ?? "");
+    await page.getByRole("button", { name: text("confirm.button") }).click();
+    await expect(page.getByRole("status")).toHaveText(text("done.confirmed"));
+    expect(csvRow(await exportedCsv(request), email)).toMatch(/,default beta$/);
+  });
 
   test("the plugin routes answer 303 with the outcome in Location", async ({ request, baseURL }) => {
     const email = address("locations");
@@ -217,7 +245,7 @@ test.describe("export and import", () => {
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toBe("text/csv; charset=utf-8");
     expect(response.headers()["content-disposition"]).toBe('attachment; filename="waitlist.csv"');
-    expect(await response.text()).toMatch(/^email,locale,createdAt,confirmedAt,unsubscribeUrl\r\n/);
+    expect(await response.text()).toMatch(/^email,locale,createdAt,confirmedAt,unsubscribeUrl,sources\r\n/);
   });
 
   test("an invalid import answers 400 with its issues", async ({ request }) => {

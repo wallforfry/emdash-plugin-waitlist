@@ -18,12 +18,12 @@ joins the list only when the visitor opens the link and confirms.
 - Unconfirmed sign-ups are deleted after a delay you choose.
 - The form answers the same way whether or not an address is already on the list.
 
-Upgrading? From 0.2, see [docs/migrating.md](docs/migrating.md#02-to-03): the languages now come from the site.
+Upgrading? From 0.3, see [docs/migrating.md](docs/migrating.md#03-to-04): 0.4 needs EmDash 1.8. From 0.2, see [docs/migrating.md](docs/migrating.md#02-to-03): the languages now come from the site.
 From 0.1, upgrade to 0.2.x first: see [docs/migrating.md](docs/migrating.md#01-to-02).
 
 ## Requirements
 
-- EmDash 1.6 (`~1.6.0`) and Astro 7 (`^7.3.0`), with `zod` as a peer dependency.
+- EmDash 1.8 (`~1.8.0`) and Astro 7 (`^7.3.0`), with `zod` as a peer dependency.
 - Node 22.23.4 or later.
 - An email provider configured in EmDash. Without one, sign-ups answer "unavailable".
 - The public site URL, set as described in [Site URL](#site-url). Confirmation links are absolute, so without it sign-ups answer "unavailable".
@@ -117,7 +117,7 @@ language the administrator uses the EmDash admin in, English or French, and in E
 action, the page opens again on the tab it came from. Edits not yet saved are dropped when you switch tab or
 language.
 
-Two things stay in English, because EmDash 1.6 shows them as the plugin declares them and a plugin cannot
+Two things stay in English, because EmDash 1.8 shows them as the plugin declares them and a plugin cannot
 translate them:
 
 - the sidebar label, **Waitlist**;
@@ -126,7 +126,8 @@ translate them:
 
 ### Subscribers tab
 
-The confirmed and pending counts and the subscribers, newest sign-up first, 25 per page. An administrator can
+The confirmed and pending counts and the subscribers, newest sign-up first, 25 per page, with the
+[sources](#sources) of each. An administrator can
 delete one subscriber, purge the expired pending sign-ups right away, and download the CSV through a link valid
 for five minutes.
 
@@ -240,6 +241,8 @@ export const prerender = false;
 | `locale` | default language | Language of the form, the email and the pages the visitor lands on. A language the site does not offer falls back to the default. |
 | `returnTo` | current path plus the anchor | Same-origin path the visitor comes back to. An unsafe value (not a same-origin path) gives `/`. |
 | `anchor` | `waitlist` | Id of the form's wrapper and name of the form instance. Letters, digits, `_` and `-`, at most 64 characters. |
+| `source` | `default` | Which [list](#sources) the sign-up joins. Lowercase letters, digits, `_` and `-`, starting with a letter or a digit, at most 64 characters; anything else is removed. |
+| `consent` | the consent sentence of the Texts tab | Consent sentence of this form only. `{siteName}` is replaced. |
 | `class` | none | Added to the form's wrapper. |
 
 - The host page must render on demand (`export const prerender = false`), for the reason given for the block.
@@ -252,6 +255,28 @@ export const prerender = false;
   `waitlist-error`, `waitlist-captcha`.
 - The form works without JavaScript and carries a hidden honeypot field. With Turnstile on, a small inline
   script keeps the button disabled until the widget answers, and enables it again if the widget cannot load.
+
+### Sources
+
+Two forms of a site can ask for two different things. Name each one with `source`, and say what it is for with
+`consent`:
+
+```astro
+<WaitlistForm source="beta" consent="I agree to receive an email when the {siteName} beta opens." />
+```
+
+The source is stored with the address, shown in the Subscribers tab and exported in the CSV. A form without a
+`source`, the form block included, belongs to the source `default`, as does every address collected before 0.4.
+
+An address is stored once, whatever the number of forms it went through:
+
+- a confirmed address that signs up from another form gets a new confirmation email, and gains the source only
+  when its owner confirms. Until then the Subscribers tab marks the source as pending;
+- within ten minutes of the previous email, the source joins that request and no other email goes out: one
+  confirmation covers both;
+- the unsubscribe link removes the address from every source.
+
+The confirmation email and the pages read the same for every source, so word them for all your forms.
 
 ## Environment variables
 
@@ -386,6 +411,7 @@ The CSV lists the confirmed subscribers, oldest sign-up first, with a CRLF after
 | `createdAt` | ISO 8601 UTC instant of the sign-up. |
 | `confirmedAt` | ISO 8601 UTC instant of the confirmation. |
 | `unsubscribeUrl` | Absolute link to that subscriber's unsubscribe page. |
+| `sources` | Confirmed [sources](#sources), separated by a space. |
 
 A cell starting with `=`, `+`, `-`, `@`, a tab or a carriage return is prefixed with `'`, so a spreadsheet
 does not run it as a formula.
@@ -408,6 +434,7 @@ does not run it as a formula.
 - At most 1000 rows per request: split a larger list.
 - `locale` must be one of the languages the site offers. Both instants are ISO 8601 with a `Z` or an offset,
   and `confirmedAt` must not precede `createdAt`.
+- `sources`, optional, is an array of [source](#sources) names, `["default"]` when absent.
 - The whole body is validated first: one invalid row imports nothing, and the answer is a 400 listing the
   issues.
 - An address already on the list, pending or confirmed, is skipped and never overwritten.
@@ -429,6 +456,7 @@ The plugin stores one document per subscriber, in EmDash's plugin storage:
 
 - the normalised email address;
 - the locale chosen at sign-up;
+- the sources it signed up from, and those still to be confirmed with the instant they were asked for;
 - the status, pending or confirmed;
 - the sign-up instant, refreshed whenever a new confirmation email goes out while the address is pending;
 - the confirmation instant, once confirmed;
@@ -452,15 +480,15 @@ Data is deleted:
 - on demand, by an administrator, from the Subscribers tab.
 
 A visitor who signs up again within ten minutes of the previous attempt gets no new email, and an address
-that is already confirmed gets none. A sign-up whose confirmation email fails to send is withdrawn, so
+already confirmed for that source gets none. A sign-up whose confirmation email fails to send is withdrawn, so
 trying again sends one. The answer does not show either case.
 
 ## Limits and non-goals
 
-- EmDash 1.6 only (`~1.6.0`) and Astro 7. Another EmDash minor needs a new release of this package.
+- EmDash 1.8 only (`~1.8.0`) and Astro 7. Another EmDash minor needs a new release of this package.
 - Native plugins only: no sandboxed or Cloudflare sandbox build.
 - Texts ship in English and French only; any other site language is translated from the [Texts tab](#texts-tab).
-- What EmDash 1.6 shows as a plugin declares it stays in English: the sidebar label, EmDash's own settings form
+- What EmDash 1.8 shows as a plugin declares it stays in English: the sidebar label, EmDash's own settings form
   for the plugin, and the fields of the form block in the editor.
 - `basePath` and `stylesheet` cannot be changed from the admin: the pages are mounted at build time, and the
   stylesheet is a site asset.

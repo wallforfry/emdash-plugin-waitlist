@@ -1,0 +1,17 @@
+---
+import WaitlistForm from "emdash-plugin-waitlist/WaitlistForm.astro";
+
+export const prerender = false;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fixture beta</title>
+  </head>
+  <body>
+    <h1>Fixture beta</h1>
+    <WaitlistForm locale="en" source="beta" consent="I agree to be told about the {siteName} beta." />
+  </body>
+</html>

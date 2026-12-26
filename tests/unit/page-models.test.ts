@@ -122,6 +122,7 @@ describe("formModel", () => {
       locale: "locale",
       returnTo: "returnTo",
       anchor: "wl_form",
+      source: "wl_source",
       honeypot: "wl_hp_field",
       turnstile: "cf-turnstile-response",
     });

@@ -2,15 +2,24 @@
 import { formModel } from "./form-model.js";
 import { currentPageSettings } from "./settings.js";
 
-type Props = { locale?: string; returnTo?: string; anchor?: string; class?: string };
+type Props = {
+  locale?: string;
+  returnTo?: string;
+  anchor?: string;
+  source?: string;
+  consent?: string;
+  class?: string;
+};
 
-const { locale, returnTo, anchor, class: className } = Astro.props;
+const { locale, returnTo, anchor, source, consent, class: className } = Astro.props;
 const model = formModel({
   settings: await currentPageSettings(Astro.url),
   url: Astro.url,
   ...(locale === undefined ? {} : { locale }),
   ...(returnTo === undefined ? {} : { returnTo }),
   ...(anchor === undefined ? {} : { anchor }),
+  ...(source === undefined ? {} : { source }),
+  ...(consent === undefined ? {} : { consent }),
 });
 const { feedback, turnstile } = model;
 const invalidField = feedback !== null && !feedback.ok ? feedback.field : null;
@@ -59,6 +68,7 @@ const invalidField = feedback !== null && !feedback.ok ? feedback.field : null;
         <input type="hidden" name={model.fields.locale} value={model.locale} />
         <input type="hidden" name={model.fields.returnTo} value={model.returnTo} />
         <input type="hidden" name={model.fields.anchor} value={model.anchor} />
+        <input type="hidden" name={model.fields.source} value={model.source} />
         <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden">
           <label>
             Leave empty

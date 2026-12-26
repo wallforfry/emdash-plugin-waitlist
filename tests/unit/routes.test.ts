@@ -218,8 +218,16 @@ describe("handleSubscribe", () => {
     expect(await handleSubscribe(failing, signUp())).toBe("/?waitlist=error&field=unavailable");
     expect(recorder.errors).toEqual([
       "Waitlist sign-up failed while sending the confirmation mail (Error)",
-      "Waitlist sign-up failed while removing the unconfirmable subscriber (Error)",
+      "Waitlist sign-up failed while withdrawing the unconfirmable sign-up (Error)",
     ]);
+  });
+
+  test("a mail failure for a new source leaves the confirmed subscriber as it was", async () => {
+    await handleImport(importDeps(), [{ ...confirmedRows(1)[0], email: "ada@example.test" }]);
+    const before = store.all();
+    const failing = deps({ mailer: { send: async () => Promise.reject(new Error("timeout")) } });
+    expect(await handleSubscribe(failing, signUp({ wl_source: "beta" }))).toBe("/?waitlist=error&field=unavailable");
+    expect(store.all()).toEqual(before);
   });
 
   test("a storage failure answers unavailable and logs", async () => {
@@ -351,6 +359,7 @@ describe("handleImport", () => {
   test.each<[string, unknown]>([
     ["a non-array body", { rows: [] }],
     ["a bad e-mail", [{ ...confirmedRows(1)[0], email: "nope" }]],
+    ["a malformed source", [{ ...confirmedRows(1)[0], sources: ["Beta 2"] }]],
     ["an unknown locale", [{ ...confirmedRows(1)[0], locale: "de" }]],
     ["a non-ISO date", [{ ...confirmedRows(1)[0], createdAt: "yesterday" }]],
     ["a confirmation before the sign-up", [{ ...confirmedRows(1)[0], confirmedAt: "2026-01-01T00:00:00.000Z" }]],
@@ -371,11 +380,20 @@ describe("exportCsv", () => {
     await handleImport(importDeps(), confirmedRows(60));
     await handleSubscribe(deps(), signUp({ email: "pending@x.test" }));
     const lines = (await exportCsv(exportDeps())).trimEnd().split("\r\n");
-    expect(lines[0]).toBe("email,locale,createdAt,confirmedAt,unsubscribeUrl");
+    expect(lines[0]).toBe("email,locale,createdAt,confirmedAt,unsubscribeUrl,sources");
     expect(lines).toHaveLength(61);
     expect(lines.some((line) => line.startsWith("pending@"))).toBe(false);
     const token = unsubscribeToken(SECRET, subscriberId(SECRET, "user000@x.test"));
     expect(lines[1]).toContain(`${SITE}/waitlist/unsubscribe?t=${encodeURIComponent(token)}&l=en`);
+  });
+});
+
+describe("sources in the export and the import", () => {
+  test("an imported row keeps its sources, and one without any gets the default", async () => {
+    const [first, second] = confirmedRows(2);
+    await handleImport(importDeps(), [{ ...first, sources: ["default", "beta", "beta"] }, second]);
+    const lines = (await exportCsv(exportDeps())).trimEnd().split("\r\n");
+    expect(lines.slice(1).map((line) => line.split(",").at(-1))).toEqual(["default beta", "default"]);
   });
 });
 

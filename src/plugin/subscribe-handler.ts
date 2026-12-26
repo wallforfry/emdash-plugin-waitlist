@@ -3,7 +3,7 @@ import { DEFAULT_FORM_ANCHOR, feedbackLocation, type FieldError } from "../core/
 import type { Settings } from "../core/settings.js";
 import type { SubscriberStore } from "../core/store.js";
 import { parseSubscribeForm, type FormEntry, type SubscribeRequest } from "../core/subscribe-form.js";
-import { subscribe } from "../core/subscribers.js";
+import { subscribe, withdraw } from "../core/subscribers.js";
 import { unsubscribeToken } from "../core/tokens.js";
 import { verifyTurnstile } from "../core/turnstile.js";
 import { resolveMessages } from "../messages/index.js";
@@ -87,7 +87,7 @@ const failure = (phase: string, error: unknown): string =>
 
 /**
  * Writes, then mails; returns the lines to log on failure, none on success. A failed mail withdraws
- * the pending document it wrote, so that a retry inside the cooldown mails again.
+ * what it wrote, so that a retry inside the cooldown mails again.
  */
 const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeRequest): Promise<readonly string[]> => {
   const { settings, store } = deps;
@@ -113,9 +113,9 @@ const register = async (deps: SubscribeDeps, ready: Ready, request: SubscribeReq
     (error: unknown) => failure("sending the confirmation mail", error),
   );
   if (unsent === null) return [];
-  const withdrawal = await store.compareAndDelete(stored.id, stored.revision).then(
+  const withdrawal = await withdraw(store, stored).then(
     () => [],
-    (error: unknown) => [failure("removing the unconfirmable subscriber", error)],
+    (error: unknown) => [failure("withdrawing the unconfirmable sign-up", error)],
   );
   return [unsent, ...withdrawal];
 };

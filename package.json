@@ -59,19 +59,19 @@
   },
   "peerDependencies": {
     "astro": "^7.3.0",
-    "emdash": "~1.6.0",
+    "emdash": "~1.8.0",
     "zod": "^4.6.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@emdash-cms/blocks": "1.6.0",
+    "@emdash-cms/blocks": "1.8.0",
     "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.20.7",
     "astro": "^7.4.13",
-    "emdash": "1.6.0",
+    "emdash": "1.8.0",
     "eslint": "^9.39.5",
     "kysely": "0.29.9",
     "typescript": "^5.9.3",

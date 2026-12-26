@@ -24,7 +24,7 @@ describe("parseSubscribeForm", () => {
   test("accepts a complete form", () =>
     expect(parseSubscribeForm(form({ ...valid, locale: "fr", returnTo: "/fr/#w" }), config)).toEqual({
       ok: true,
-      request: { email: "a@b.fr", locale: "fr", returnTo: "/fr/#w", anchor: "waitlist", turnstileToken: null },
+      request: { email: "a@b.fr", locale: "fr", returnTo: "/fr/#w", anchor: "waitlist", source: "default", turnstileToken: null },
     }));
   test("normalises the address", () =>
     expect(parseSubscribeForm(form({ ...valid, email: " A@B.FR " }), config)).toMatchObject({
@@ -82,6 +82,11 @@ describe("parseSubscribeForm", () => {
       anchor: "wl",
     });
   });
+  test("carries the sanitised source", () =>
+    expect(parseSubscribeForm(form({ ...valid, wl_source: "=Beta 2" }), config)).toMatchObject({
+      ok: true,
+      request: { source: "beta2" },
+    }));
   test("empty form reports the email first", () =>
     expect(parseSubscribeForm([], config)).toMatchObject({ ok: false, field: "email" }));
 });

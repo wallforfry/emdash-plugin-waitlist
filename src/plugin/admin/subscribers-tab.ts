@@ -1,3 +1,4 @@
+import { sourcesOf } from "../../core/sources.js";
 import type { Subscriber } from "../../core/store.js";
 import { formatMessage, type Messages } from "../../messages/index.js";
 import type { SecretFailure } from "../secret.js";
@@ -27,6 +28,13 @@ const deleteButton = (messages: Messages, id: string, email: string) => ({
   },
 });
 
+/** The confirmed sources, then those whose owner has not confirmed them yet. */
+const sourcesCell = (messages: Messages, subscriber: Subscriber): string =>
+  [
+    ...sourcesOf(subscriber),
+    ...(subscriber.sourceRequest?.sources ?? []).map((source) => formatMessage(messages["admin.sourcePending"], { source })),
+  ].join(", ");
+
 const subscribersTable = (messages: Messages, { page }: SubscribersView) => ({
   type: "table",
   block_id: "subscribers",
@@ -36,6 +44,7 @@ const subscribersTable = (messages: Messages, { page }: SubscribersView) => ({
     { key: "email", label: messages["admin.email"] },
     { key: "status", label: messages["admin.status"], format: "badge" },
     { key: "locale", label: messages["admin.locale"] },
+    { key: "sources", label: messages["admin.sources"] },
     { key: "createdAt", label: messages["admin.createdAt"], format: "relative_time" },
     { key: "confirmedAt", label: messages["admin.confirmedAt"], format: "relative_time" },
     { key: "actions", label: "", format: "element" },
@@ -44,6 +53,7 @@ const subscribersTable = (messages: Messages, { page }: SubscribersView) => ({
     email: data.email,
     status: messages[data.status === "confirmed" ? "admin.confirmed" : "admin.pending"],
     locale: data.locale,
+    sources: sourcesCell(messages, data),
     createdAt: data.createdAt,
     confirmedAt: data.confirmedAt,
     actions: deleteButton(messages, id, data.email),

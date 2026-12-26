@@ -54,6 +54,8 @@ export const fr: Messages = {
   "admin.empty": "Aucun inscrit pour l'instant.",
   "admin.email": "E-mail",
   "admin.locale": "Langue",
+  "admin.sources": "Sources",
+  "admin.sourcePending": "{source} (en attente)",
   "admin.createdAt": "Inscription",
   "admin.confirmedAt": "Confirmation",
   "admin.unavailable": "La liste d'attente est indisponible",

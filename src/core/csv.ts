@@ -4,6 +4,7 @@ type SubscriberCsvRow = Readonly<{
   createdAt: string;
   confirmedAt: string;
   unsubscribeUrl: string;
+  sources: string;
 }>;
 
 const COLUMNS: readonly (keyof SubscriberCsvRow)[] = [
@@ -12,6 +13,7 @@ const COLUMNS: readonly (keyof SubscriberCsvRow)[] = [
   "createdAt",
   "confirmedAt",
   "unsubscribeUrl",
+  "sources",
 ];
 
 // A spreadsheet runs a cell starting with one of these characters as a formula.

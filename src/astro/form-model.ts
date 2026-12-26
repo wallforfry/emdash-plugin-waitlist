@@ -3,6 +3,7 @@ import { DEFAULT_FORM_ANCHOR, formAnchor, readFeedback, type FieldError } from "
 import { ROUTE_PREFIX } from "../core/links.js";
 import { servedLocale } from "../core/locales.js";
 import type { Settings } from "../core/settings.js";
+import { formSource } from "../core/sources.js";
 import { safeReturnPath, SUBSCRIBE_FIELDS } from "../core/subscribe-form.js";
 import { formatMessage, resolveMessages, shownLocale } from "../messages/index.js";
 
@@ -26,6 +27,8 @@ export type FormFeedback = Readonly<{ ok: true; text: string } | { ok: false; fi
 export type FormModel = Readonly<{
   /** Id of the element the form sits under, so the redirect lands back on it. */
   anchor: string;
+  /** Which list the sign-up joins, stored with the address. */
+  source: string;
   /** The site language the form posts, so the e-mail and the pages follow it. */
   locale: string;
   /** The language of the text shown, English for a site language with no texts yet. */
@@ -51,6 +54,8 @@ export type FormInput = Readonly<{
   locale?: string;
   returnTo?: string;
   anchor?: string;
+  source?: string;
+  consent?: string;
 }>;
 
 /** A named instance sends the visitor back to itself; the default one keeps a custom path untouched, as in 0.1. */
@@ -60,7 +65,7 @@ const returnPath = (url: URL, anchor: string, requested: string | undefined): st
   return safeReturnPath(keptAsIs ? requested : `${requested}#${anchor}`);
 };
 
-export const formModel = ({ settings, url, locale, returnTo, anchor: requested }: FormInput): FormModel => {
+export const formModel = ({ settings, url, locale, returnTo, anchor: requested, source, consent }: FormInput): FormModel => {
   const anchor = formAnchor(requested);
   const served = servedLocale(locale, settings);
   const lang = shownLocale(served, settings.messages);
@@ -68,6 +73,7 @@ export const formModel = ({ settings, url, locale, returnTo, anchor: requested }
   const outcome = readFeedback(url.searchParams, anchor);
   return {
     anchor,
+    source: formSource(source),
     locale: served,
     lang,
     action: `${ROUTE_PREFIX}/subscribe`,
@@ -77,7 +83,7 @@ export const formModel = ({ settings, url, locale, returnTo, anchor: requested }
     labels: {
       email: messages["form.emailLabel"],
       placeholder: messages["form.emailPlaceholder"],
-      consent: formatMessage(messages["form.consent"], { siteName: settings.siteName }),
+      consent: formatMessage(consent ?? messages["form.consent"], { siteName: settings.siteName }),
       submit: messages["form.submit"],
     },
     feedback:

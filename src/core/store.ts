@@ -30,6 +30,9 @@ export type ConditionalWriteResult = Readonly<{ applied: true; revision: string 
 
 export type ConditionalDeleteResult = Readonly<{ applied: boolean }>;
 
+/** Sources asked for with an address already confirmed, waiting for its owner to confirm them too. */
+export type SourceRequest = Readonly<{ sources: readonly string[]; requestedAt: string }>;
+
 export type Subscriber = Readonly<{
   email: string;
   locale: string;
@@ -39,6 +42,10 @@ export type Subscriber = Readonly<{
   confirmedAt: string | null;
   /** sha256 hex of the confirmation token. Kept after confirmation so that a second click still resolves. */
   confirmTokenHash: string | null;
+  /** The forms the address signed up from; absent on a document stored before 0.4 (`sourcesOf`). */
+  sources?: readonly string[];
+  /** Only on a confirmed subscriber: `confirmTokenHash` is then the token of this request. */
+  sourceRequest?: SourceRequest;
 }>;
 
 export interface SubscriberStore {

@@ -10,6 +10,7 @@ import {
   purgePending,
   subscribe,
   unsubscribe,
+  withdraw,
   type Policy,
   type Subscriber,
   type SubscriberStore,
@@ -23,7 +24,7 @@ const DAY = 86_400_000;
 const POLICY: Policy = { secret: SECRET, pendingTtlMs: 7 * DAY, cooldownMs: 10 * MINUTE };
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const at = (ms: number) => ({ now: new Date(T0.getTime() + ms) });
-const input = (email: string, locale = "en") => ({ email, locale });
+const input = (email: string, locale = "en", source = "default") => ({ email, locale, source });
 
 // Compile-time proof that EmDash's real collection satisfies the local interface.
 export const fitsEmDash = (collection: StorageCollection<Subscriber>): SubscriberStore => collection;
@@ -53,6 +54,7 @@ describe("subscribe", () => {
           createdAt: T0.toISOString(),
           confirmedAt: null,
           confirmTokenHash: hashConfirmToken(result.confirmToken),
+          sources: ["default"],
         },
       },
     ]);
@@ -346,7 +348,7 @@ describe("importConfirmed", () => {
     expect(await importConfirmed(store, POLICY, [row("A@b.test")])).toEqual({ imported: 1, skipped: 0 });
     expect(store.all()[0]).toEqual({
       id: subscriberId(SECRET, "a@b.test"),
-      data: { ...row("a@b.test"), status: "confirmed", confirmTokenHash: null },
+      data: { ...row("a@b.test"), status: "confirmed", confirmTokenHash: null, sources: ["default"] },
     });
   });
 
@@ -415,5 +417,95 @@ describe("counts and listing", () => {
     const { id } = await mailed("a@b.test");
     expect(await deleteSubscriber(store, id)).toBe(true);
     expect(await deleteSubscriber(store, id)).toBe(false);
+  });
+});
+
+describe("sources", () => {
+  const from = (email: string, source: string) => input(email, "en", source);
+  const only = (): Subscriber => {
+    const [entry] = store.all();
+    if (entry === undefined || store.all().length !== 1) throw new Error("expected one subscriber");
+    return entry.data;
+  };
+  const mailedFrom = async (source: string, ms: number) => {
+    const result = await subscribe(store, POLICY, at(ms), from("a@b.test", source));
+    if (result.kind !== "mail") throw new Error("expected a mail");
+    return result;
+  };
+  const confirmedFromDefault = async () => {
+    const { confirmToken } = await mailedFrom("default", 0);
+    await confirm(store, POLICY, at(MINUTE), confirmToken);
+  };
+
+  test("within the cooldown a pending address gains the source without another mail", async () => {
+    const first = await mailedFrom("default", 0);
+    expect(await subscribe(store, POLICY, at(MINUTE), from("a@b.test", "beta"))).toEqual({ kind: "silent" });
+    expect(await confirm(store, POLICY, at(2 * MINUTE), first.confirmToken)).toBe("confirmed");
+    expect(only().sources).toEqual(["default", "beta"]);
+  });
+
+  test("after the cooldown a pending address keeps its earlier source", async () => {
+    await mailedFrom("default", 0);
+    await mailedFrom("beta", 10 * MINUTE);
+    expect(only()).toMatchObject({ status: "pending", sources: ["default", "beta"] });
+  });
+
+  test("an expired request does not carry its sources over", async () => {
+    await mailedFrom("default", 0);
+    await mailedFrom("beta", 8 * DAY);
+    expect(only().sources).toEqual(["beta"]);
+  });
+
+  test("a confirmed address gains a source only once its owner confirms it", async () => {
+    await confirmedFromDefault();
+    const { confirmToken } = await mailedFrom("beta", DAY);
+    expect(only()).toMatchObject({ status: "confirmed", sources: ["default"], sourceRequest: { sources: ["beta"] } });
+    expect(await confirm(store, POLICY, at(2 * DAY), confirmToken)).toBe("confirmed");
+    expect(only().sources).toEqual(["default", "beta"]);
+    expect(only()).not.toHaveProperty("sourceRequest");
+    expect(only().confirmedAt).toBe(at(MINUTE).now.toISOString());
+    expect(await confirm(store, POLICY, at(2 * DAY), confirmToken)).toBe("confirmed");
+  });
+
+  test("a confirmed address is silent for a source it already has", async () => {
+    await confirmedFromDefault();
+    expect(await subscribe(store, POLICY, at(DAY), from("a@b.test", "default"))).toEqual({ kind: "silent" });
+  });
+
+  test("invented sources do not skip the cooldown of a confirmed address", async () => {
+    await confirmedFromDefault();
+    const { confirmToken } = await mailedFrom("beta", DAY);
+    expect(await subscribe(store, POLICY, at(DAY + MINUTE), from("a@b.test", "gamma"))).toEqual({ kind: "silent" });
+    await confirm(store, POLICY, at(DAY + 2 * MINUTE), confirmToken);
+    expect(only().sources).toEqual(["default", "beta", "gamma"]);
+  });
+
+  test("an expired source request leaves the subscriber confirmed", async () => {
+    await confirmedFromDefault();
+    const { confirmToken } = await mailedFrom("beta", DAY);
+    expect(await confirm(store, POLICY, at(9 * DAY), confirmToken)).toBe("expired");
+    expect(only()).toMatchObject({ status: "confirmed", sources: ["default"] });
+  });
+
+  test("withdrawing after a failed mail keeps a confirmed subscriber and drops a new one", async () => {
+    await withdraw(store, await mailedFrom("default", 0));
+    expect(store.all()).toEqual([]);
+    await confirmedFromDefault();
+    const before = only();
+    await withdraw(store, await mailedFrom("beta", DAY));
+    expect(only()).toEqual(before);
+  });
+
+  test("a subscriber stored before 0.4 counts as the default source", async () => {
+    const { confirmToken } = await mailedFrom("default", 0);
+    await confirm(store, POLICY, at(MINUTE), confirmToken);
+    const { email, locale, status, createdAt, confirmedAt, confirmTokenHash } = only();
+    const old: Subscriber = { email, locale, status, createdAt, confirmedAt, confirmTokenHash };
+    const id = subscriberId(SECRET, "a@b.test");
+    await store.compareAndSet(id, (await store.getVersioned(id))?.revision ?? null, old);
+    expect(await subscribe(store, POLICY, at(DAY), from("a@b.test", "default"))).toEqual({ kind: "silent" });
+    const beta = await mailedFrom("beta", DAY);
+    await confirm(store, POLICY, at(DAY), beta.confirmToken);
+    expect(only().sources).toEqual(["default", "beta"]);
   });
 });
