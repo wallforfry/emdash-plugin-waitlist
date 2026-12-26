@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.4.0 (2026-12-26)
+
+### Breaking changes
+
+- EmDash 1.8 is required (`~1.8.0`), instead of 1.6.
+- The CSV export has a sixth column, `sources`, after `unsubscribeUrl`.
+
+### Features
+
+- `WaitlistForm` takes a `source`, stored with the address, shown in the Subscribers tab and exported. A form
+  without one, and every address already stored, belongs to the source `default`.
+- `WaitlistForm` takes a `consent` sentence of its own, so that two forms can ask for two different things.
+- A confirmed address that signs up from another form gains that source once its owner confirms it by email.
+- The import accepts the `sources` of each row.
+
 ## 0.3.0 (2026-12-01)
 
 ### Breaking changes
