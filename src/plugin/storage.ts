@@ -6,6 +6,17 @@ export const STORAGE = {
   meta: { indexes: [] },
 } as const satisfies PluginStorageConfig;
 
+const isStringArray = (value: unknown): value is readonly string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
+const isSourceRequest = (value: unknown): boolean =>
+  typeof value === "object" &&
+  value !== null &&
+  "sources" in value &&
+  isStringArray(value.sources) &&
+  "requestedAt" in value &&
+  typeof value.requestedAt === "string";
+
 export const isSubscriber = (value: unknown): value is Subscriber =>
   typeof value === "object" &&
   value !== null &&
@@ -20,7 +31,9 @@ export const isSubscriber = (value: unknown): value is Subscriber =>
   "confirmedAt" in value &&
   (value.confirmedAt === null || typeof value.confirmedAt === "string") &&
   "confirmTokenHash" in value &&
-  (value.confirmTokenHash === null || typeof value.confirmTokenHash === "string");
+  (value.confirmTokenHash === null || typeof value.confirmTokenHash === "string") &&
+  (!("sources" in value) || isStringArray(value.sources)) &&
+  (!("sourceRequest" in value) || isSourceRequest(value.sourceRequest));
 
 /** Reads drop documents that fail `isSubscriber` and report their id to `onInvalid`; writes pass through. */
 export const subscriberStore = (

@@ -27,7 +27,7 @@ const DAY = 86_400_000;
 const POLICY: Policy = { secret: SECRET, pendingTtlMs: 7 * DAY, cooldownMs: 10 * MINUTE };
 const T0 = new Date("2026-11-30T10:00:00.000Z");
 const at = (ms: number) => ({ now: new Date(T0.getTime() + ms) });
-const input = (email: string) => ({ email, locale: "en" });
+const input = (email: string) => ({ email, locale: "en", source: "default" });
 
 let folder = "";
 let db: Kysely<Schema>;

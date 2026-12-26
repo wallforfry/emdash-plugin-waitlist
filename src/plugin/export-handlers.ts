@@ -3,6 +3,7 @@ import { subscribersCsv } from "../core/csv.js";
 import { normalizeEmail } from "../core/email-address.js";
 import { pageLink } from "../core/links.js";
 import { offeredLocale } from "../core/locales.js";
+import { formSource, sourcesOf } from "../core/sources.js";
 import type { Subscriber, SubscriberStore } from "../core/store.js";
 import { importConfirmed, listConfirmed, type ImportRow, type Policy } from "../core/subscribers.js";
 import { unsubscribeToken, verifyExport } from "../core/tokens.js";
@@ -33,6 +34,7 @@ export const exportCsv = async (deps: ExportDeps): Promise<string> =>
         token: unsubscribeToken(deps.secret, id),
         locale: data.locale,
       }),
+      sources: sourcesOf(data).join(" "),
     })),
   );
 
@@ -49,6 +51,8 @@ export const handleExportDownload = async (
 };
 
 const isoInstant = z.iso.datetime({ offset: true }).transform((value) => new Date(value).toISOString());
+
+const SOURCE_RULE = "must be at most 64 lowercase letters, digits, _ or -, starting with a letter or a digit";
 
 const importSchema = (locales: readonly string[]) =>
   z
@@ -67,6 +71,11 @@ const importSchema = (locales: readonly string[]) =>
           }),
           createdAt: isoInstant,
           confirmedAt: isoInstant,
+          sources: z
+            .array(z.string().refine((value) => formSource(value) === value, SOURCE_RULE))
+            .min(1)
+            .transform((sources) => [...new Set(sources)])
+            .optional(),
         })
         .refine((row) => row.confirmedAt >= row.createdAt, {
           path: ["confirmedAt"],
@@ -85,6 +94,8 @@ export type ImportOutcome = Readonly<
 export const handleImport = async (deps: ImportDeps, body: unknown): Promise<ImportOutcome> => {
   const parsed = importSchema(deps.locales).safeParse(body);
   if (!parsed.success) return { ok: false, issues: parsed.error.issues };
-  const rows: readonly ImportRow[] = parsed.data;
+  const rows: readonly ImportRow[] = parsed.data.map(({ sources, ...row }) =>
+    sources === undefined ? row : { ...row, sources },
+  );
   return { ok: true, ...(await importConfirmed(deps.store, deps.policy, rows)) };
 };

@@ -1,6 +1,7 @@
 import { normalizeEmail } from "./email-address.js";
 import { formAnchor, type FieldError } from "./feedback.js";
 import { servedLocale } from "./locales.js";
+import { formSource } from "./sources.js";
 
 export type FormEntry = Readonly<{ name: string; value: string }>;
 
@@ -9,6 +10,7 @@ export type SubscribeRequest = Readonly<{
   locale: string;
   returnTo: string;
   anchor: string;
+  source: string;
   turnstileToken: string | null;
 }>;
 
@@ -31,6 +33,7 @@ export const SUBSCRIBE_FIELDS = {
   locale: "locale",
   returnTo: "returnTo",
   anchor: "wl_form",
+  source: "wl_source",
   honeypot: "wl_hp_field",
   turnstile: "cf-turnstile-response",
 } as const;
@@ -78,6 +81,13 @@ export const parseSubscribeForm = (
 
   return {
     ok: true,
-    request: { email, locale, returnTo, anchor, turnstileToken: token === "" ? null : token },
+    request: {
+      email,
+      locale,
+      returnTo,
+      anchor,
+      source: formSource(formValue(entries, SUBSCRIBE_FIELDS.source)),
+      turnstileToken: token === "" ? null : token,
+    },
   };
 };

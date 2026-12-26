@@ -51,3 +51,19 @@ describe("formModel anchor", () => {
     expect(formModel({ settings, url: back, anchor: "waitlist-abc" }).feedback).toBeNull();
   });
 });
+
+describe("formModel source and consent", () => {
+  const url = new URL("https://acme.test/beta");
+
+  test("without a source, the form posts the default one and the site's consent text", () => {
+    const model = formModel({ settings, url });
+    expect(model.source).toBe("default");
+    expect(model.labels.consent).toContain(settings.siteName);
+  });
+
+  test("a form names its source and words its own consent, with the site name filled in", () => {
+    const model = formModel({ settings, url, source: "Beta", consent: "Write to me about the {siteName} beta." });
+    expect(model.source).toBe("beta");
+    expect(model.labels.consent).toBe(`Write to me about the ${settings.siteName} beta.`);
+  });
+});

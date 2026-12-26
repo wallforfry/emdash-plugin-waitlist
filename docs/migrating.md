@@ -1,8 +1,17 @@
 # Migrating
 
+- [0.3 to 0.4](#03-to-04): upgrade a site that runs 0.3.
 - [0.2 to 0.3](#02-to-03): upgrade a site that runs 0.2.
 - [0.1 to 0.2](#01-to-02): upgrade a site that runs 0.1.
 - [From another system](#from-another-system): move an existing waiting list into the package.
+
+## 0.3 to 0.4
+
+0.4 needs EmDash 1.8. Upgrade both together, after a backup of the database: EmDash migrates it on the first
+start.
+
+The list needs no change: the addresses already stored belong to the source `default`, the one of every form
+that names none. The CSV gains a last column, `sources`.
 
 ## 0.2 to 0.3
 
@@ -18,7 +27,7 @@ Pick the path that fits the site.
 
 ### A site in one language
 
-Set the EmDash site locale to the exact tag its texts are stored under, `fr` for `messages.fr`. EmDash 1.6 has
+Set the EmDash site locale to the exact tag its texts are stored under, `fr` for `messages.fr`. EmDash has
 no admin field for it: the option is carried by backups and by `emdash site export` and `emdash site import`,
 and otherwise lives in the `options` table. With the server stopped, on SQLite or PostgreSQL:
 

@@ -53,6 +53,8 @@ export const en: Messages = {
   "admin.empty": "No subscriber yet.",
   "admin.email": "Email",
   "admin.locale": "Language",
+  "admin.sources": "Sources",
+  "admin.sourcePending": "{source} (pending)",
   "admin.createdAt": "Signed up",
   "admin.confirmedAt": "Confirmed",
   "admin.unavailable": "The waitlist is unavailable",

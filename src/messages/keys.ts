@@ -40,6 +40,8 @@ export const MESSAGE_KEYS = [
   "admin.empty",
   "admin.email",
   "admin.locale",
+  "admin.sources",
+  "admin.sourcePending",
   "admin.createdAt",
   "admin.confirmedAt",
   "admin.unavailable",
@@ -124,5 +126,5 @@ export const MESSAGE_KEYS = [
 
 export type MessageKey = (typeof MESSAGE_KEYS)[number];
 
-/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}, {max}, {links}, {language}, {schedule}, {min}, {key}. */
+/** Placeholders: {siteName}, {days}, {confirmUrl}, {unsubscribeUrl}, {count}, {email}, {minutes}, {field}, {reason}, {max}, {links}, {language}, {schedule}, {min}, {key}, {source}. */
 export type Messages = Readonly<Record<MessageKey, string>>;
